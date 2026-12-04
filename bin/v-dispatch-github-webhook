@@ -1,0 +1,121 @@
+#!/bin/bash
+# info: verify and dispatch a global GitHub App webhook payload to matching web domains
+# options: PAYLOAD_FILE SIGNATURE_256 EVENT_TYPE
+#
+# example: v-dispatch-github-webhook /tmp/payload.json sha256=abc123 push
+#
+# This function validates the GitHub App HMAC-SHA256 signature and triggers auto-deploy for linked domains.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+payload_file="$1"
+signature_256="$2"
+event_type="${3:-push}"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args "2" "$#" "PAYLOAD_FILE SIGNATURE_256 [EVENT_TYPE]"
+
+github_conf="$HESTIA/data/github/app.conf"
+if [ ! -f "$github_conf" ]; then
+	check_result "$E_NOTEXIST" "System GitHub App is not configured"
+fi
+if [ ! -f "$payload_file" ]; then
+	check_result "$E_NOTEXIST" "Webhook payload file not found"
+fi
+
+source_conf "$github_conf"
+
+php_bin="/usr/local/hestia/php/bin/php"
+if [ ! -x "$php_bin" ]; then
+	php_bin=$(command -v php || echo "/usr/bin/php")
+fi
+
+# Verify HMAC-SHA256 signature and parse JSON safely
+parsed=$("$php_bin" -r '
+$raw = file_get_contents($argv[1]);
+$sig = $argv[2];
+$secret = $argv[3];
+$expected = "sha256=" . hash_hmac("sha256", (string) $raw, $secret);
+if (empty($secret) || !hash_equals($expected, $sig)) {
+	exit(43);
+}
+$data = json_decode((string) $raw, true);
+if (!is_array($data)) {
+	exit(44);
+}
+$instId = (string) ($data["installation"]["id"] ?? "");
+$repo = (string) ($data["repository"]["full_name"] ?? "");
+$ref = (string) ($data["ref"] ?? "");
+$branch = str_starts_with($ref, "refs/heads/") ? substr($ref, 11) : "";
+echo $instId . "\t" . $repo . "\t" . $branch;
+' "$payload_file" "$signature_256" "$WEBHOOK_SECRET")
+rc=$?
+
+if [ "$rc" -eq 43 ]; then
+	echo "Invalid webhook signature"
+	exit 43
+elif [ "$rc" -ne 0 ]; then
+	echo "Invalid webhook payload"
+	exit 44
+fi
+
+if [ "$event_type" = "ping" ]; then
+	echo '{"status":"success","message":"GitHub App webhook ping verified"}'
+	exit 0
+fi
+
+if [ "$event_type" != "push" ]; then
+	echo '{"status":"ignored","message":"Event ignored"}'
+	exit 0
+fi
+
+IFS=$'\t' read -r inst_id repo_full_name pushed_branch <<< "$parsed"
+
+if [ -z "$inst_id" ] || [ -z "$repo_full_name" ] || [ -z "$pushed_branch" ]; then
+	echo '{"status":"ignored","message":"Missing installation, repository, or branch"}'
+	exit 0
+fi
+
+repo_lower=$(echo "$repo_full_name" | tr '[:upper:]' '[:lower:]')
+triggered=0
+
+for user_dir in "$HESTIA"/data/users/*; do
+	[ -f "$user_dir/github.conf" ] || continue
+	[ -f "$user_dir/git.conf" ] || continue
+	u=$(basename "$user_dir")
+
+	INSTALLATION_ID=""
+	source_conf "$user_dir/github.conf"
+	[ "$INSTALLATION_ID" = "$inst_id" ] || continue
+
+	while IFS= read -r line; do
+		[ -n "$line" ] || continue
+		DOMAIN="" REPO="" BRANCH="" AUTH_TYPE="" AUTO_DEPLOY="yes"
+		parse_object_kv_list "$line"
+		[ "$AUTH_TYPE" = "github_app" ] || continue
+		[ "$AUTO_DEPLOY" = "yes" ] || continue
+		[ "$BRANCH" = "$pushed_branch" ] || continue
+
+		norm_repo=$(echo "$REPO" | tr '[:upper:]' '[:lower:]' | sed -e 's#^https\?://github\.com/##' -e 's#\.git$##')
+		if [ "$norm_repo" = "$repo_lower" ]; then
+			nohup "$BIN/v-update-web-domain-git" "$u" "$DOMAIN" "$BRANCH" "yes" > /dev/null 2>&1 &
+			triggered=$((triggered + 1))
+		fi
+	done < "$user_dir/git.conf"
+done
+
+echo "{\"status\":\"success\",\"triggered\":${triggered},\"repository\":\"${repo_full_name}\",\"branch\":\"${pushed_branch}\"}"
+exit 0

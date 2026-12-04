@@ -1,0 +1,42 @@
+#!/bin/bash
+# info: delete system GitHub App configuration
+# options: NONE
+#
+# example: v-delete-sys-github-app
+#
+# This function removes stored GitHub App credentials and private key.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_hestia_demo_mode
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+rm -f "$HESTIA/data/github/app.conf" "$HESTIA/data/github/private-key.pem"
+"$BIN/v-delete-sys-config-value" "GITHUB_APP"
+"$BIN/v-delete-sys-config-value" "GITHUB_APP_SLUG"
+
+#----------------------------------------------------------#
+#                       Hestia                             #
+#----------------------------------------------------------#
+
+"$BIN/v-log-action" "system" "Info" "System" "Deleted system GitHub App configuration."
+log_event "$OK" "$ARGUMENTS"
+
+exit

@@ -1,0 +1,112 @@
+#!/bin/bash
+# info: generate a short-lived GitHub App installation access token for a user
+# options: USER
+#
+# example: v-get-github-token alice
+#
+# This function mints an ephemeral GitHub App installation token (ghs_...) for git clone/fetch or API calls.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+user="$1"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args "1" "$#" "USER"
+is_format_valid "user"
+is_object_valid "user" "USER" "$user"
+
+github_conf="$HESTIA/data/github/app.conf"
+github_pem="$HESTIA/data/github/private-key.pem"
+user_github_conf="$HESTIA/data/users/$user/github.conf"
+
+if [ ! -f "$github_conf" ] || [ ! -f "$github_pem" ]; then
+	check_result "$E_NOTEXIST" "System GitHub App is not configured"
+fi
+
+if [ ! -f "$user_github_conf" ]; then
+	check_result "$E_NOTEXIST" "User $user has not connected a GitHub account"
+fi
+
+source_conf "$github_conf"
+source_conf "$user_github_conf"
+
+if [ -z "$APP_ID" ] || [ -z "$INSTALLATION_ID" ]; then
+	check_result "$E_INVALID" "Incomplete GitHub App or user installation configuration"
+fi
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+php_bin="/usr/local/hestia/php/bin/php"
+if [ ! -x "$php_bin" ]; then
+	php_bin=$(command -v php || echo "/usr/bin/php")
+fi
+
+token=$("$php_bin" -r '
+$appId = $argv[1];
+$instId = $argv[2];
+$pemPath = $argv[3];
+
+$b64url = function($data) {
+	return rtrim(strtr(base64_encode($data), "+/", "-_"), "=");
+};
+
+$now = time();
+$header = $b64url(json_encode(["alg" => "RS256", "typ" => "JWT"]));
+$payload = $b64url(json_encode(["iat" => $now - 60, "exp" => $now + 540, "iss" => $appId]));
+$key = openssl_pkey_get_private(file_get_contents($pemPath));
+if (!$key) {
+	fwrite(STDERR, "Invalid private key\n");
+	exit(1);
+}
+$sig = "";
+if (!openssl_sign($header . "." . $payload, $sig, $key, OPENSSL_ALGO_SHA256)) {
+	fwrite(STDERR, "Failed to sign JWT\n");
+	exit(1);
+}
+$jwt = $header . "." . $payload . "." . $b64url($sig);
+
+$ch = curl_init("https://api.github.com/app/installations/" . urlencode($instId) . "/access_tokens");
+curl_setopt_array($ch, [
+	CURLOPT_POST => true,
+	CURLOPT_RETURNTRANSFER => true,
+	CURLOPT_TIMEOUT => 15,
+	CURLOPT_HTTPHEADER => [
+		"Authorization: Bearer " . $jwt,
+		"Accept: application/vnd.github+json",
+		"User-Agent: HestiaCP-GitHub-App",
+		"X-GitHub-Api-Version: 2022-11-28",
+	],
+]);
+$res = curl_exec($ch);
+$code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
+
+$data = json_decode((string) $res, true);
+if ($code !== 201 || empty($data["token"])) {
+	fwrite(STDERR, "GitHub API error (HTTP " . $code . "): " . ($data["message"] ?? "Unknown error") . "\n");
+	exit(1);
+}
+echo $data["token"];
+' "$APP_ID" "$INSTALLATION_ID" "$github_pem")
+
+if [ $? -ne 0 ] || [ -z "$token" ]; then
+	check_result "$E_CONNECT" "Failed to obtain GitHub App installation access token"
+fi
+
+echo "$token"
+exit

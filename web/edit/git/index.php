@@ -7,6 +7,7 @@ $TAB = "WEB";
 
 // Main include
 include $_SERVER["DOCUMENT_ROOT"] . "/inc/main.php";
+require_once $_SERVER["DOCUMENT_ROOT"] . "/inc/github_app.php";
 
 $v_domain = !empty($_GET["domain"]) ? trim($_GET["domain"]) : "";
 
@@ -334,6 +335,25 @@ $owner_name = !empty($user_plain) ? $user_plain : $_SESSION["user"];
 $log_base = "/home/" . $owner_name . "/web/" . $v_domain . "/log";
 $v_build_log = hestia_read_log_tail($log_base . "/git_build.log", $log_base);
 $v_github_log = hestia_read_log_tail($log_base . "/git_webhook.log", $log_base);
+
+// Fetch GitHub App connection status for this user
+exec(HESTIA_CMD . "v-list-user-github " . $user . " json", $gh_out, $gh_ret);
+$v_github_user = json_decode(implode("", $gh_out), true);
+unset($gh_out);
+$v_github_connect_url = "";
+if (!empty($v_github_user["APP_SLUG"])) {
+	$gh_state = hestia_github_sign_state([
+		"flow" => "install",
+		"user" => $owner_name,
+		"domain" => $v_domain,
+		"ts" => time(),
+	]);
+	$v_github_connect_url =
+		"https://github.com/apps/" .
+		rawurlencode($v_github_user["APP_SLUG"]) .
+		"/installations/new?state=" .
+		urlencode($gh_state);
+}
 
 // Render page
 render_page($user, $TAB, "edit_web_git");

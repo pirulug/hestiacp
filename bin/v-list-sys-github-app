@@ -1,0 +1,67 @@
+#!/bin/bash
+# info: list system GitHub App configuration
+# options: [FORMAT]
+#
+# example: v-list-sys-github-app json
+#
+# This function outputs non-sensitive GitHub App configuration details.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+format="${1:-shell}"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+github_conf="$HESTIA/data/github/app.conf"
+github_pem="$HESTIA/data/github/private-key.pem"
+
+if [ ! -f "$github_conf" ]; then
+	if [ "$format" = "json" ]; then
+		echo '{"configured": "no"}'
+	else
+		echo "CONFIGURED: no"
+	fi
+	exit
+fi
+
+source_conf "$github_conf"
+
+has_pem="no"
+if [ -f "$github_pem" ] && [ -s "$github_pem" ]; then
+	has_pem="yes"
+fi
+
+case "$format" in
+	json)
+		echo "{"
+		echo "  \"configured\": \"yes\","
+		echo "  \"APP_ID\": \"$APP_ID\","
+		echo "  \"APP_SLUG\": \"$APP_SLUG\","
+		echo "  \"CLIENT_ID\": \"$CLIENT_ID\","
+		echo "  \"HAS_PEM\": \"$has_pem\","
+		echo "  \"DATE\": \"$DATE\""
+		echo "}"
+		;;
+	*)
+		echo "CONFIGURED: yes"
+		echo "APP_ID: $APP_ID"
+		echo "APP_SLUG: $APP_SLUG"
+		echo "CLIENT_ID: $CLIENT_ID"
+		echo "HAS_PEM: $has_pem"
+		echo "DATE: $DATE"
+		;;
+esac
+
+exit

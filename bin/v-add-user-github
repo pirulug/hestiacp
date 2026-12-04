@@ -1,0 +1,61 @@
+#!/bin/bash
+# info: connect a user account to a GitHub App installation
+# options: USER INSTALLATION_ID ACCOUNT_LOGIN [ACCOUNT_TYPE]
+#
+# example: v-add-user-github alice 98765432 octocat User
+#
+# This function saves a user's GitHub App installation metadata.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+user="$1"
+installation_id="$2"
+account_login="$3"
+account_type="${4:-User}"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args "3" "$#" "USER INSTALLATION_ID ACCOUNT_LOGIN [ACCOUNT_TYPE]"
+check_hestia_demo_mode
+is_format_valid "user"
+is_object_valid "user" "USER" "$user"
+is_int_format_valid "$installation_id" "installation_id"
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+clean_login=$(echo "$account_login" | tr -cd 'a-zA-Z0-9._-')
+clean_type=$(echo "$account_type" | tr -cd 'a-zA-Z')
+date_str=$(date +'%F')
+time_str=$(date +'%T')
+
+cat <<EOF > "$HESTIA/data/users/$user/github.conf"
+INSTALLATION_ID='$installation_id'
+ACCOUNT_LOGIN='$clean_login'
+ACCOUNT_TYPE='$clean_type'
+TIME='$time_str'
+DATE='$date_str'
+EOF
+chmod 600 "$HESTIA/data/users/$user/github.conf"
+
+#----------------------------------------------------------#
+#                       Hestia                             #
+#----------------------------------------------------------#
+
+"$BIN/v-log-action" "$user" "Info" "System" "Connected GitHub account ($clean_login, installation: $installation_id)."
+log_event "$OK" "$ARGUMENTS"
+
+exit

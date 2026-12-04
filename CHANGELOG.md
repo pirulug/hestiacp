@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v2026-12-2] - PiruHost Fork Release
+
+- Add GitHub App integration (Vercel/Dokploy style) with 1-click Manifest Flow setup (`v-add-sys-github-app`, `v-list-sys-github-app`, `v-delete-sys-github-app`)
+- Add per-user GitHub account connection (`v-add-user-github`, `v-list-user-github`, `v-delete-user-github`), `/list/github/` panel tab, and searchable repository/branch picker inside `/edit/git/`
+- Add ephemeral RS256 GitHub App installation tokens (`v-get-github-token`) for `v-add-web-domain-git` and `v-update-web-domain-git` without storing credentials in `.git/config`
+- Add global HMAC-SHA256 GitHub App webhook dispatcher (`/api/webhook/github/` and `v-dispatch-github-webhook`)
+
 ## [v2026-12-1] - PiruHost Fork Release
 
 - Integrate HestiaCP 1.10.10 Service Release (security hardening for phpMyAdmin SSO HMAC-SHA256, exact MySQL grants, v-dump-site, docroot/FTP/cron validation, hestia-nginx 1.30.8, smtp_relay.conf permissions, v-delete-user optional backup removal)

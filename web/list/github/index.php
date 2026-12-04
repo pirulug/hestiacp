@@ -1,0 +1,108 @@
+<?php
+use function Hestiacp\quoteshellarg\quoteshellarg;
+
+ob_start();
+$TAB = "GITHUB";
+
+// Main include
+include $_SERVER["DOCUMENT_ROOT"] . "/inc/main.php";
+require_once $_SERVER["DOCUMENT_ROOT"] . "/inc/github_app.php";
+
+$is_github_admin = $_SESSION["userContext"] === "admin" && empty($_SESSION["look"]);
+
+// Handle GET actions
+$action = $_GET["action"] ?? "";
+if ($action === "disconnect") {
+	verify_csrf($_GET);
+	exec(HESTIA_CMD . "v-delete-user-github " . $user, $output, $return_var);
+	check_return_code($return_var, $output);
+	unset($output);
+	unset($_SESSION["github_token_cache"][$user_plain]);
+	if (empty($_SESSION["error_msg"])) {
+		$_SESSION["ok_msg"] = _("GitHub account disconnected.");
+	}
+	header("Location: /list/github/");
+	exit();
+}
+
+if ($action === "delete_app" && $is_github_admin) {
+	verify_csrf($_GET);
+	exec(HESTIA_CMD . "v-delete-sys-github-app", $output, $return_var);
+	check_return_code($return_var, $output);
+	unset($output);
+	unset($_SESSION["github_token_cache"]);
+	if (empty($_SESSION["error_msg"])) {
+		unset($_SESSION["GITHUB_APP"]);
+		unset($_SESSION["GITHUB_APP_SLUG"]);
+		$_SESSION["ok_msg"] = _("System GitHub App configuration removed.");
+	}
+	header("Location: /list/github/");
+	exit();
+}
+
+// Fetch system GitHub App status (admin)
+$github_app = null;
+if ($is_github_admin) {
+	exec(HESTIA_CMD . "v-list-sys-github-app json", $out_app, $ret_app);
+	$github_app = json_decode(implode("", $out_app), true);
+	unset($out_app);
+}
+
+// Fetch user GitHub connection status ($user is already quoteshellarg-escaped by main.php)
+exec(HESTIA_CMD . "v-list-user-github " . $user . " json", $out_user, $ret_user);
+$github_user = json_decode(implode("", $out_user), true);
+unset($out_user);
+
+$panel_origin = hestia_github_panel_origin();
+$manifest_state = hestia_github_sign_state(["flow" => "manifest", "ts" => time()]);
+$install_state = hestia_github_sign_state(["flow" => "install", "user" => $user_plain, "ts" => time()]);
+
+$github_manifest_json = json_encode(
+	[
+		"name" => "HestiaCP-" . substr(preg_replace("/[^a-zA-Z0-9-]/", "", gethostname()), 0, 18),
+		"url" => $panel_origin,
+		"hook_attributes" => [
+			"url" => $panel_origin . "/api/webhook/github/",
+			"active" => true,
+		],
+		"redirect_url" => $panel_origin . "/api/github/manifest-callback.php",
+		"setup_url" => $panel_origin . "/api/github/install-callback.php",
+		"callback_urls" => [
+			$panel_origin . "/api/github/install-callback.php",
+		],
+		"public" => true,
+		"default_permissions" => [
+			"contents" => "read",
+			"metadata" => "read",
+		],
+		"default_events" => ["push"],
+	],
+	JSON_UNESCAPED_SLASHES,
+);
+
+$github_connect_url = "";
+if (!empty($github_user["APP_SLUG"])) {
+	$github_connect_url =
+		"https://github.com/apps/" .
+		rawurlencode($github_user["APP_SLUG"]) .
+		"/installations/new?state=" .
+		urlencode($install_state);
+}
+
+// Fetch user web domains for quick deploy linking
+exec(HESTIA_CMD . "v-list-web-domains " . $user . " json", $out_domains, $ret_domains);
+$user_domains = json_decode(implode("", $out_domains), true);
+if (!is_array($user_domains)) {
+	$user_domains = [];
+}
+unset($out_domains);
+
+// Render page
+render_page($user, $TAB, "list_github");
+
+// Back uri
+$_SESSION["back"] = $_SERVER["REQUEST_URI"];
+
+// Flush session messages
+unset($_SESSION["error_msg"]);
+unset($_SESSION["ok_msg"]);

@@ -1,0 +1,75 @@
+#!/bin/bash
+# info: configure system GitHub App credentials (Manifest Flow or manual)
+# options: APP_ID APP_SLUG CLIENT_ID CLIENT_SECRET WEBHOOK_SECRET PEM_FILE
+#
+# example: v-add-sys-github-app 123456 hestia-deploy Iv1.abc secret123 whsec123 /tmp/app.pem
+#
+# This function saves GitHub App credentials and private key securely for one-click repository deploys.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+app_id="$1"
+app_slug="$2"
+client_id="$3"
+client_secret="$4"
+webhook_secret="$5"
+pem_file="$6"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args "6" "$#" "APP_ID APP_SLUG CLIENT_ID CLIENT_SECRET WEBHOOK_SECRET PEM_FILE"
+check_hestia_demo_mode
+is_int_format_valid "$app_id" "app_id"
+
+if [ ! -f "$pem_file" ] || ! grep -q "PRIVATE KEY" "$pem_file"; then
+	check_result "$E_INVALID" "Invalid or missing GitHub App private key PEM file"
+fi
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+github_dir="$HESTIA/data/github"
+mkdir -p "$github_dir"
+chmod 700 "$github_dir"
+
+cp -f "$pem_file" "$github_dir/private-key.pem"
+chmod 600 "$github_dir/private-key.pem"
+
+date_str=$(date +'%F')
+time_str=$(date +'%T')
+
+cat <<EOF > "$github_dir/app.conf"
+APP_ID='$app_id'
+APP_SLUG='$app_slug'
+CLIENT_ID='$client_id'
+CLIENT_SECRET='$client_secret'
+WEBHOOK_SECRET='$webhook_secret'
+TIME='$time_str'
+DATE='$date_str'
+EOF
+chmod 600 "$github_dir/app.conf"
+
+"$BIN/v-change-sys-config-value" "GITHUB_APP" "yes"
+"$BIN/v-change-sys-config-value" "GITHUB_APP_SLUG" "$app_slug"
+
+#----------------------------------------------------------#
+#                       Hestia                             #
+#----------------------------------------------------------#
+
+"$BIN/v-log-action" "system" "Info" "System" "Configured GitHub App ($app_slug, ID: $app_id)."
+log_event "$OK" "$ARGUMENTS"
+
+exit

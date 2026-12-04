@@ -1,0 +1,82 @@
+#!/bin/bash
+# info: list user GitHub App connection status
+# options: USER [FORMAT]
+#
+# example: v-list-user-github alice json
+#
+# This function returns whether the user has connected GitHub via the system GitHub App.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+user="$1"
+format="${2:-shell}"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args "1" "$#" "USER [FORMAT]"
+is_format_valid "user"
+is_object_valid "user" "USER" "$user"
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+app_configured="no"
+app_slug=""
+if [ -f "$HESTIA/data/github/app.conf" ] && [ -f "$HESTIA/data/github/private-key.pem" ]; then
+	app_configured="yes"
+	source_conf "$HESTIA/data/github/app.conf"
+	app_slug="$APP_SLUG"
+fi
+
+connected="no"
+inst_id=""
+acc_login=""
+acc_type=""
+conn_date=""
+if [ -f "$HESTIA/data/users/$user/github.conf" ]; then
+	source_conf "$HESTIA/data/users/$user/github.conf"
+	if [ -n "$INSTALLATION_ID" ]; then
+		connected="yes"
+		inst_id="$INSTALLATION_ID"
+		acc_login="$ACCOUNT_LOGIN"
+		acc_type="$ACCOUNT_TYPE"
+		conn_date="$DATE"
+	fi
+fi
+
+case "$format" in
+	json)
+		echo "{"
+		echo "  \"APP_CONFIGURED\": \"$app_configured\","
+		echo "  \"APP_SLUG\": \"$app_slug\","
+		echo "  \"CONNECTED\": \"$connected\","
+		echo "  \"INSTALLATION_ID\": \"$inst_id\","
+		echo "  \"ACCOUNT_LOGIN\": \"$acc_login\","
+		echo "  \"ACCOUNT_TYPE\": \"$acc_type\","
+		echo "  \"DATE\": \"$conn_date\""
+		echo "}"
+		;;
+	*)
+		echo "APP_CONFIGURED: $app_configured"
+		echo "APP_SLUG: $app_slug"
+		echo "CONNECTED: $connected"
+		echo "INSTALLATION_ID: $inst_id"
+		echo "ACCOUNT_LOGIN: $acc_login"
+		echo "ACCOUNT_TYPE: $acc_type"
+		;;
+esac
+
+exit

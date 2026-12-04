@@ -94,6 +94,13 @@ if [ "$auth_type" = "ssh" ]; then
 	chmod 700 "$HOMEDIR/$user/.ssh"
 	[ -f "$HOMEDIR/$user/.ssh/known_hosts" ] && chmod 644 "$HOMEDIR/$user/.ssh/known_hosts"
 	chown -R "$user:$user" "$HOMEDIR/$user/.ssh"
+elif [ "$auth_type" = "github_app" ]; then
+	gh_token=$("$BIN/v-get-github-token" "$user" 2>/dev/null)
+	if [ $? -ne 0 ] || [ -z "$gh_token" ]; then
+		check_result "$E_CONNECT" "Failed to obtain ephemeral GitHub App token for user $user"
+	fi
+	gh_basic_b64=$(printf "x-access-token:%s" "$gh_token" | base64 -w 0 2>/dev/null || printf "x-access-token:%s" "$gh_token" | base64 | tr -d '\n')
+	final_repo_url=$(echo "$repo_url" | sed -e 's#^https://[^@]*@#https://#')
 elif [ "$auth_type" = "token" ] && [ -n "$auth_token" ]; then
 	# Inject token into HTTPS URL if needed
 	if [[ "$repo_url" =~ ^https:// ]]; then
@@ -126,6 +133,11 @@ if [ -d "$target_path/.git" ]; then
 		user_exec env GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c safe.directory=* -C "$target_path" fetch origin "$branch"
 		user_exec env GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c safe.directory=* -C "$target_path" checkout "$branch"
 		user_exec env GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c safe.directory=* -C "$target_path" reset --hard origin/"$branch"
+	elif [ "$auth_type" = "github_app" ] && [ -n "$gh_basic_b64" ]; then
+		user_exec git -c safe.directory=* -C "$target_path" remote set-url origin "$final_repo_url"
+		user_exec git -c safe.directory=* -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${gh_basic_b64}" -C "$target_path" fetch origin "$branch"
+		user_exec git -c safe.directory=* -C "$target_path" checkout "$branch"
+		user_exec git -c safe.directory=* -C "$target_path" reset --hard origin/"$branch"
 	else
 		user_exec git -c safe.directory=* -C "$target_path" remote set-url origin "$final_repo_url"
 		user_exec git -c safe.directory=* -C "$target_path" fetch origin "$branch"
@@ -141,6 +153,8 @@ else
 
 	if [ "$auth_type" = "ssh" ] && [ -f "$ssh_key_file" ]; then
 		user_exec env GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c safe.directory=* clone --branch "$branch" --depth 1 "$final_repo_url" "$temp_clone"
+	elif [ "$auth_type" = "github_app" ] && [ -n "$gh_basic_b64" ]; then
+		user_exec git -c safe.directory=* -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${gh_basic_b64}" clone --branch "$branch" --depth 1 "$final_repo_url" "$temp_clone"
 	else
 		user_exec git -c safe.directory=* clone --branch "$branch" --depth 1 "$final_repo_url" "$temp_clone"
 	fi

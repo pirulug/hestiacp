@@ -93,6 +93,98 @@
 				</div>
 			<?php } ?>
 
+			<?php if (!empty($v_github_user["CONNECTED"]) && $v_github_user["CONNECTED"] === "yes") { ?>
+				<!-- GitHub App Repository Picker (Vercel / Dokploy style) -->
+				<div class="u-mb20" style="background: rgba(47, 129, 247, 0.08); border: 1px solid rgba(47, 129, 247, 0.3); border-radius: 6px; padding: 15px;">
+					<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;" class="u-mb10">
+						<h4 style="margin: 0;"><i class="bi bi-github u-mr5"></i><?= tohtml(_("Import from GitHub")) ?> (<?= tohtml($v_github_user["ACCOUNT_LOGIN"] ?? "Connected") ?>)</h4>
+						<a href="https://github.com/settings/installations/<?= tohtml($v_github_user["INSTALLATION_ID"] ?? "") ?>" target="_blank" rel="noopener noreferrer" style="font-size: 12px;"><?= tohtml(_("Manage Repos")) ?></a>
+					</div>
+					<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
+						<div>
+							<label for="gh_picker_repo" class="form-label" style="font-size: 12px;"><?= tohtml(_("Select Repository")) ?></label>
+							<select id="gh_picker_repo" class="form-select" onchange="onGitHubRepoSelected(this.value)">
+								<option value=""><?= tohtml(_("Loading repositories...")) ?></option>
+							</select>
+						</div>
+						<div>
+							<label for="gh_picker_branch" class="form-label" style="font-size: 12px;"><?= tohtml(_("Select Branch")) ?></label>
+							<select id="gh_picker_branch" class="form-select" onchange="onGitHubBranchSelected(this.value)">
+								<option value=""><?= tohtml(_("Select a repo first")) ?></option>
+							</select>
+						</div>
+					</div>
+				</div>
+				<script>
+					(function() {
+						const ghOwnerParam = <?= json_encode(!empty($owner_name) ? $owner_name : "") ?>;
+						const repoSelect = document.getElementById("gh_picker_repo");
+						const branchSelect = document.getElementById("gh_picker_branch");
+						const repoMap = {};
+
+						fetch("/api/github/repos.php" + (ghOwnerParam ? "?user=" + encodeURIComponent(ghOwnerParam) : ""))
+							.then(r => r.json())
+							.then(data => {
+								if (data.status !== "success" || !Array.isArray(data.repositories)) {
+									repoSelect.innerHTML = "<option value=\"\">Could not load GitHub repositories</option>";
+									return;
+								}
+								let opts = "<option value=\"\">-- Choose a GitHub repository --</option>";
+								data.repositories.forEach(r => {
+									repoMap[r.full_name] = r;
+									const vis = r.private ? " [Private]" : " [Public]";
+									opts += "<option value=\"" + r.full_name.replace(/"/g, "&quot;") + "\">" + r.full_name.replace(/</g, "&lt;") + vis + "</option>";
+								});
+								repoSelect.innerHTML = opts;
+							})
+							.catch(() => {
+								repoSelect.innerHTML = "<option value=\"\">Error loading GitHub repositories</option>";
+							});
+
+						window.onGitHubRepoSelected = function(fullName) {
+							if (!fullName || !repoMap[fullName]) return;
+							const r = repoMap[fullName];
+							document.getElementById("v_repo").value = r.clone_url;
+							document.getElementById("v_branch").value = r.default_branch || "main";
+							const authSel = document.getElementById("v_auth_type");
+							if (authSel) {
+								authSel.value = "github_app";
+								if (typeof toggleAuthFields === "function") toggleAuthFields("github_app");
+							}
+							branchSelect.innerHTML = "<option value=\"\">Loading branches...</option>";
+							const q = "?repo=" + encodeURIComponent(fullName) + (ghOwnerParam ? "&user=" + encodeURIComponent(ghOwnerParam) : "");
+							fetch("/api/github/branches.php" + q)
+								.then(res => res.json())
+								.then(data => {
+									if (data.status !== "success" || !Array.isArray(data.branches)) {
+										branchSelect.innerHTML = "<option value=\"" + (r.default_branch || "main") + "\">" + (r.default_branch || "main") + "</option>";
+										return;
+									}
+									let bOpts = "";
+									data.branches.forEach(b => {
+										const sel = b === r.default_branch ? " selected" : "";
+										bOpts += "<option value=\"" + b.replace(/"/g, "&quot;") + "\"" + sel + ">" + b.replace(/</g, "&lt;") + "</option>";
+									});
+									branchSelect.innerHTML = bOpts;
+								});
+						};
+
+						window.onGitHubBranchSelected = function(branch) {
+							if (branch) {
+								document.getElementById("v_branch").value = branch;
+							}
+						};
+					})();
+				</script>
+			<?php } elseif (!empty($v_github_connect_url)) { ?>
+				<div class="u-mb20" style="background: rgba(128, 128, 128, 0.08); border: 1px solid rgba(128, 128, 128, 0.25); border-radius: 6px; padding: 12px 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+					<span style="font-size: 13px;"><i class="bi bi-github u-mr5"></i><?= tohtml(_("Connect your GitHub account to pick repositories and branches with 1-click automatic webhooks.")) ?></span>
+					<a href="<?= tohtml($v_github_connect_url) ?>" class="button button-secondary" style="font-size: 12px; padding: 5px 12px;">
+						<i class="bi bi-github icon-green u-mr5"></i><?= tohtml(_("Connect GitHub")) ?>
+					</a>
+				</div>
+			<?php } ?>
+
 			<!-- Repository Details -->
 			<div class="u-mb15">
 				<label for="v_repo" class="form-label">
@@ -141,6 +233,7 @@
 				<label for="v_auth_type" class="form-label"><?= tohtml( _("Authentication / Tipo de Acceso")) ?></label>
 				<select class="form-select" name="v_auth_type" id="v_auth_type" onchange="toggleAuthFields(this.value)">
 					<option value="none" <?= $v_auth_type === "none" ? "selected" : "" ?>><?= tohtml( _("Público (HTTPS sin credenciales)")) ?></option>
+					<option value="github_app" <?= $v_auth_type === "github_app" ? "selected" : "" ?>><?= tohtml( _("GitHub App (Token efímero + Webhook automático)")) ?></option>
 					<option value="ssh" <?= $v_auth_type === "ssh" ? "selected" : "" ?>><?= tohtml( _("Privado con Llave SSH (Deploy Key)")) ?></option>
 					<option value="token" <?= $v_auth_type === "token" ? "selected" : "" ?>><?= tohtml( _("Privado con Token (Personal Access Token / PAT)")) ?></option>
 				</select>
