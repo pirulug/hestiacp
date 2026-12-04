@@ -14,7 +14,8 @@ $is_github_admin = $_SESSION["userContext"] === "admin" && empty($_SESSION["look
 $action = $_GET["action"] ?? "";
 if ($action === "disconnect") {
 	verify_csrf($_GET);
-	exec(HESTIA_CMD . "v-delete-user-github " . $user, $output, $return_var);
+	$clear_all = ($_GET["all"] ?? "no") === "yes" ? " all" : "";
+	exec(HESTIA_CMD . "v-delete-user-github " . $user . $clear_all, $output, $return_var);
 	check_return_code($return_var, $output);
 	unset($output);
 	unset($_SESSION["github_token_cache"][$user_plain]);
@@ -54,7 +55,8 @@ $github_user = json_decode(implode("", $out_user), true);
 unset($out_user);
 
 $panel_origin = hestia_github_panel_origin();
-$manifest_state = hestia_github_sign_state(["flow" => "manifest", "ts" => time()]);
+$manifest_state = hestia_github_sign_state(["flow" => "manifest", "scope" => "system", "ts" => time()]);
+$user_manifest_state = hestia_github_sign_state(["flow" => "manifest", "scope" => "user", "user" => $user_plain, "ts" => time()]);
 $install_state = hestia_github_sign_state(["flow" => "install", "user" => $user_plain, "ts" => time()]);
 
 $github_manifest_json = json_encode(
@@ -71,6 +73,29 @@ $github_manifest_json = json_encode(
 			$panel_origin . "/api/github/install-callback.php",
 		],
 		"public" => true,
+		"default_permissions" => [
+			"contents" => "read",
+			"metadata" => "read",
+		],
+		"default_events" => ["push"],
+	],
+	JSON_UNESCAPED_SLASHES,
+);
+
+$user_github_manifest_json = json_encode(
+	[
+		"name" => "Hestia-" . substr(preg_replace("/[^a-zA-Z0-9-]/", "", $user_plain . "-" . gethostname()), 0, 22),
+		"url" => $panel_origin,
+		"hook_attributes" => [
+			"url" => $panel_origin . "/api/webhook/github/?user=" . urlencode($user_plain),
+			"active" => true,
+		],
+		"redirect_url" => $panel_origin . "/api/github/manifest-callback.php",
+		"setup_url" => $panel_origin . "/api/github/install-callback.php",
+		"callback_urls" => [
+			$panel_origin . "/api/github/install-callback.php",
+		],
+		"public" => false,
 		"default_permissions" => [
 			"contents" => "read",
 			"metadata" => "read",

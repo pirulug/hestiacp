@@ -9,7 +9,7 @@
 				<a href="https://github.com/settings/installations/<?= tohtml($github_user["INSTALLATION_ID"] ?? "") ?>" target="_blank" rel="noopener noreferrer" class="button button-secondary">
 					<i class="bi bi-sliders icon-orange"></i><?= tohtml(_("Manage Repositories on GitHub")) ?>
 				</a>
-				<a href="/list/github/?action=disconnect&token=<?= $_SESSION["token"] ?>" class="button button-secondary" onclick="return confirm('<?= tohtml(_("Disconnect your GitHub account from HestiaCP?")) ?>');">
+				<a href="/list/github/?action=disconnect&all=<?= ($github_user["APP_SCOPE"] ?? "") === "user" ? "yes" : "no" ?>&token=<?= $_SESSION["token"] ?>" class="button button-secondary" onclick="return confirm('<?= tohtml(_("Disconnect your GitHub account from HestiaCP?")) ?>');">
 					<i class="bi bi-plug icon-red"></i><?= tohtml(_("Disconnect GitHub")) ?>
 				</a>
 			<?php elseif (!empty($github_connect_url)): ?>
@@ -164,7 +164,14 @@
 		<?php endif; ?>
 	<?php elseif (!$is_github_admin): ?>
 		<div class="form-container">
-			<p><?= tohtml(_("The server administrator has not configured the GitHub App integration yet.")) ?></p>
+			<h2 class="u-mb10"><i class="bi bi-github u-mr10"></i><?= tohtml(_("Connect Your Own GitHub Account")) ?></h2>
+			<p class="u-mb20"><?= tohtml(_("Connect your personal GitHub account in one click. GitHub will create a private app on your account with read-only access to the repositories you choose and automatic push webhooks.")) ?></p>
+			<form method="post" action="https://github.com/settings/apps/new?state=<?= urlencode($user_manifest_state) ?>">
+				<input type="hidden" name="manifest" value="<?= tohtml($user_github_manifest_json) ?>">
+				<button type="submit" class="button">
+					<i class="bi bi-github icon-green"></i><?= tohtml(_("Connect My GitHub (1-Click Setup)")) ?>
+				</button>
+			</form>
 		</div>
 	<?php endif; ?>
 

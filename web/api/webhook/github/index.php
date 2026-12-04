@@ -15,6 +15,12 @@ use function Hestiacp\quoteshellarg\quoteshellarg;
 
 $signature = $_SERVER["HTTP_X_HUB_SIGNATURE_256"] ?? "";
 $event_type = $_SERVER["HTTP_X_GITHUB_EVENT"] ?? "push";
+$target_user = trim($_GET["user"] ?? "");
+if (!empty($target_user) && preg_replace("/[^a-zA-Z0-9_-]/", "", $target_user) !== $target_user) {
+	http_response_code(400);
+	echo json_encode(["status" => "error", "message" => "Invalid user parameter"]);
+	exit();
+}
 
 if (empty($signature)) {
 	http_response_code(400);
@@ -39,6 +45,10 @@ $cmd =
 	quoteshellarg($signature) .
 	" " .
 	quoteshellarg($event_type);
+
+if (!empty($target_user)) {
+	$cmd .= " " . quoteshellarg($target_user);
+}
 
 exec($cmd, $output, $return_var);
 @unlink($tmp_file);

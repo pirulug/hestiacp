@@ -5,11 +5,6 @@ ob_start();
 include $_SERVER["DOCUMENT_ROOT"] . "/inc/main.php";
 require_once $_SERVER["DOCUMENT_ROOT"] . "/inc/github_app.php";
 
-if ($_SESSION["userContext"] !== "admin" || !empty($_SESSION["look"])) {
-	header("Location: /list/web/");
-	exit();
-}
-
 $code = trim($_GET["code"] ?? "");
 $state = trim($_GET["state"] ?? "");
 
@@ -22,6 +17,15 @@ if (empty($code)) {
 $state_data = hestia_github_verify_state($state);
 if ($state_data === null || ($state_data["flow"] ?? "") !== "manifest") {
 	$_SESSION["error_msg"] = _("Invalid or expired GitHub App setup state. Please try again.");
+	header("Location: /list/github/");
+	exit();
+}
+
+$scope = $state_data["scope"] ?? "system";
+$is_admin_direct = $_SESSION["userContext"] === "admin" && empty($_SESSION["look"]);
+
+if ($scope === "system" && !$is_admin_direct) {
+	$_SESSION["error_msg"] = _("Only the server administrator can configure the system-wide GitHub App.");
 	header("Location: /list/github/");
 	exit();
 }
@@ -44,32 +48,72 @@ $tmp_pem = tempnam("/tmp", "hst_gh_pem_");
 file_put_contents($tmp_pem, $app["pem"]);
 chmod($tmp_pem, 0600);
 
-$cmd =
-	HESTIA_CMD .
-	"v-add-sys-github-app " .
-	quoteshellarg((string) $app["id"]) .
-	" " .
-	quoteshellarg((string) ($app["slug"] ?? "")) .
-	" " .
-	quoteshellarg((string) ($app["client_id"] ?? "")) .
-	" " .
-	quoteshellarg((string) ($app["client_secret"] ?? "")) .
-	" " .
-	quoteshellarg((string) ($app["webhook_secret"] ?? "")) .
-	" " .
-	quoteshellarg($tmp_pem);
+if ($scope === "user") {
+	$target_user = $user_plain;
+	$cmd =
+		HESTIA_CMD .
+		"v-add-user-github-app " .
+		quoteshellarg($target_user) .
+		" " .
+		quoteshellarg((string) $app["id"]) .
+		" " .
+		quoteshellarg((string) ($app["slug"] ?? "")) .
+		" " .
+		quoteshellarg((string) ($app["client_id"] ?? "")) .
+		" " .
+		quoteshellarg((string) ($app["client_secret"] ?? "")) .
+		" " .
+		quoteshellarg((string) ($app["webhook_secret"] ?? "")) .
+		" " .
+		quoteshellarg($tmp_pem);
 
-exec($cmd, $output, $return_var);
-@unlink($tmp_pem);
+	exec($cmd, $output, $return_var);
+	@unlink($tmp_pem);
+	check_return_code($return_var, $output);
 
-check_return_code($return_var, $output);
-if (empty($_SESSION["error_msg"])) {
-	$_SESSION["GITHUB_APP"] = "yes";
-	$_SESSION["GITHUB_APP_SLUG"] = (string) ($app["slug"] ?? "");
-	$_SESSION["ok_msg"] = sprintf(
-		_("GitHub App (%s) has been created and configured automatically."),
-		htmlspecialchars((string) ($app["slug"] ?? $app["id"])),
-	);
+	if (empty($_SESSION["error_msg"]) && !empty($app["slug"])) {
+		$install_state = hestia_github_sign_state([
+			"flow" => "install",
+			"user" => $target_user,
+			"domain" => $state_data["domain"] ?? "",
+			"ts" => time(),
+		]);
+		header(
+			"Location: https://github.com/apps/" .
+				rawurlencode((string) $app["slug"]) .
+				"/installations/new?state=" .
+				urlencode($install_state),
+		);
+		exit();
+	}
+} else {
+	$cmd =
+		HESTIA_CMD .
+		"v-add-sys-github-app " .
+		quoteshellarg((string) $app["id"]) .
+		" " .
+		quoteshellarg((string) ($app["slug"] ?? "")) .
+		" " .
+		quoteshellarg((string) ($app["client_id"] ?? "")) .
+		" " .
+		quoteshellarg((string) ($app["client_secret"] ?? "")) .
+		" " .
+		quoteshellarg((string) ($app["webhook_secret"] ?? "")) .
+		" " .
+		quoteshellarg($tmp_pem);
+
+	exec($cmd, $output, $return_var);
+	@unlink($tmp_pem);
+	check_return_code($return_var, $output);
+
+	if (empty($_SESSION["error_msg"])) {
+		$_SESSION["GITHUB_APP"] = "yes";
+		$_SESSION["GITHUB_APP_SLUG"] = (string) ($app["slug"] ?? "");
+		$_SESSION["ok_msg"] = sprintf(
+			_("GitHub App (%s) has been created and configured automatically."),
+			htmlspecialchars((string) ($app["slug"] ?? $app["id"])),
+		);
+	}
 }
 
 header("Location: /list/github/");

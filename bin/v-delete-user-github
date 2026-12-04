@@ -34,6 +34,9 @@ is_object_valid "user" "USER" "$user"
 #----------------------------------------------------------#
 
 rm -f "$HESTIA/data/users/$user/github.conf"
+if [ "$2" = "all" ]; then
+	rm -rf "$HESTIA/data/users/$user/github"
+fi
 
 #----------------------------------------------------------#
 #                       Hestia                             #

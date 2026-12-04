@@ -13,6 +13,7 @@
 payload_file="$1"
 signature_256="$2"
 event_type="${3:-push}"
+target_user="$4"
 
 # Includes
 # shellcheck source=/etc/hestiacp/hestia.conf
@@ -28,9 +29,17 @@ source_conf "$HESTIA/conf/hestia.conf"
 
 check_args "2" "$#" "PAYLOAD_FILE SIGNATURE_256 [EVENT_TYPE]"
 
-github_conf="$HESTIA/data/github/app.conf"
+if [ -n "$target_user" ]; then
+	clean_target=$(echo "$target_user" | tr -cd 'a-zA-Z0-9_-')
+	if [ "$clean_target" != "$target_user" ] || [ ! -f "$HESTIA/data/users/$clean_target/github/app.conf" ]; then
+		check_result "$E_NOTEXIST" "Personal GitHub App is not configured for user $target_user"
+	fi
+	github_conf="$HESTIA/data/users/$clean_target/github/app.conf"
+else
+	github_conf="$HESTIA/data/github/app.conf"
+fi
 if [ ! -f "$github_conf" ]; then
-	check_result "$E_NOTEXIST" "System GitHub App is not configured"
+	check_result "$E_NOTEXIST" "GitHub App is not configured"
 fi
 if [ ! -f "$payload_file" ]; then
 	check_result "$E_NOTEXIST" "Webhook payload file not found"
@@ -96,6 +105,9 @@ for user_dir in "$HESTIA"/data/users/*; do
 	[ -f "$user_dir/github.conf" ] || continue
 	[ -f "$user_dir/git.conf" ] || continue
 	u=$(basename "$user_dir")
+	if [ -n "$target_user" ] && [ "$u" != "$target_user" ]; then
+		continue
+	fi
 
 	INSTALLATION_ID=""
 	source_conf "$user_dir/github.conf"

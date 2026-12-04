@@ -34,9 +34,16 @@ is_object_valid "user" "USER" "$user"
 #----------------------------------------------------------#
 
 app_configured="no"
+app_scope="none"
 app_slug=""
-if [ -f "$HESTIA/data/github/app.conf" ] && [ -f "$HESTIA/data/github/private-key.pem" ]; then
+if [ -f "$HESTIA/data/users/$user/github/app.conf" ] && [ -f "$HESTIA/data/users/$user/github/private-key.pem" ]; then
 	app_configured="yes"
+	app_scope="user"
+	source_conf "$HESTIA/data/users/$user/github/app.conf"
+	app_slug="$APP_SLUG"
+elif [ -f "$HESTIA/data/github/app.conf" ] && [ -f "$HESTIA/data/github/private-key.pem" ]; then
+	app_configured="yes"
+	app_scope="system"
 	source_conf "$HESTIA/data/github/app.conf"
 	app_slug="$APP_SLUG"
 fi
@@ -61,6 +68,7 @@ case "$format" in
 	json)
 		echo "{"
 		echo "  \"APP_CONFIGURED\": \"$app_configured\","
+		echo "  \"APP_SCOPE\": \"$app_scope\","
 		echo "  \"APP_SLUG\": \"$app_slug\","
 		echo "  \"CONNECTED\": \"$connected\","
 		echo "  \"INSTALLATION_ID\": \"$inst_id\","
@@ -71,6 +79,7 @@ case "$format" in
 		;;
 	*)
 		echo "APP_CONFIGURED: $app_configured"
+		echo "APP_SCOPE: $app_scope"
 		echo "APP_SLUG: $app_slug"
 		echo "CONNECTED: $connected"
 		echo "INSTALLATION_ID: $inst_id"

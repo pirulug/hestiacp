@@ -28,12 +28,17 @@ check_args "1" "$#" "USER"
 is_format_valid "user"
 is_object_valid "user" "USER" "$user"
 
-github_conf="$HESTIA/data/github/app.conf"
-github_pem="$HESTIA/data/github/private-key.pem"
+if [ -f "$HESTIA/data/users/$user/github/app.conf" ] && [ -f "$HESTIA/data/users/$user/github/private-key.pem" ]; then
+	github_conf="$HESTIA/data/users/$user/github/app.conf"
+	github_pem="$HESTIA/data/users/$user/github/private-key.pem"
+else
+	github_conf="$HESTIA/data/github/app.conf"
+	github_pem="$HESTIA/data/github/private-key.pem"
+fi
 user_github_conf="$HESTIA/data/users/$user/github.conf"
 
 if [ ! -f "$github_conf" ] || [ ! -f "$github_pem" ]; then
-	check_result "$E_NOTEXIST" "System GitHub App is not configured"
+	check_result "$E_NOTEXIST" "GitHub App is not configured for user $user"
 fi
 
 if [ ! -f "$user_github_conf" ]; then
