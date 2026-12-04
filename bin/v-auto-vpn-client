@@ -1,0 +1,79 @@
+#!/bin/bash
+# info: find or auto-create a WireGuard VPN client by device hostname and return config as JSON
+# options: DEVICE
+#
+# example: v-auto-vpn-client desktop-juan
+#
+# This function checks if a WireGuard client exists for DEVICE; if not, it creates one automatically and returns the .conf as JSON.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+raw_device="$1"
+device=$(echo "$raw_device" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9_-]+/-/g; s/^-+//; s/-+$//' | cut -c1-32)
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# shellcheck source=/usr/local/hestia/func/vpn.sh
+source "$HESTIA/func/vpn.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+if [ -z "$device" ] || ! [[ "$device" =~ ^[a-z0-9][-a-z0-9_]{0,31}$ ]]; then
+	echo '{"status":"error","message":"Nombre de equipo invalido"}'
+	exit 1
+fi
+
+if [ "$VPN_SYSTEM" != "wireguard" ] || [ ! -f "$VPN_SERVER_CONF" ]; then
+	echo '{"status":"error","message":"El servicio WireGuard VPN no esta activo en el servidor"}'
+	exit 1
+fi
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+client_conf="$VPN_CLIENTS_DIR/${device}.conf"
+created="false"
+
+if [ ! -f "$client_conf" ]; then
+	"$BIN/v-add-vpn-client" "$device" > /dev/null 2>&1
+	if [ $? -ne 0 ] || [ ! -f "$client_conf" ]; then
+		echo '{"status":"error","message":"No se pudo crear el cliente VPN automaticamente"}'
+		exit 1
+	fi
+	created="true"
+fi
+
+# Reject if suspended
+if grep -q "CLIENT='$device'.*SUSPENDED='yes'" "$VPN_PEERS_CONF" 2>/dev/null; then
+	echo '{"status":"error","message":"Este dispositivo se encuentra suspendido en la VPN"}'
+	exit 1
+fi
+
+php_bin="/usr/local/hestia/php/bin/php"
+if [ ! -x "$php_bin" ]; then
+	php_bin=$(command -v php || echo "/usr/bin/php")
+fi
+
+"$php_bin" -r '
+$client = $argv[1];
+$created = $argv[2] === "true";
+$conf = file_get_contents($argv[3]);
+echo json_encode([
+	"status" => "ok",
+	"client" => $client,
+	"created" => $created,
+	"config" => (string) $conf,
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+' "$device" "$created" "$client_conf"
+
+exit 0

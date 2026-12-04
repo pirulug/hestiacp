@@ -54,3 +54,5 @@ INSTALL.md
 # Rust build artifacts
 src/rust/*/target/
 bin/hestia-core
+
+.vpn_rust
