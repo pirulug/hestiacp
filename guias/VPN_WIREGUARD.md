@@ -65,3 +65,80 @@ El servicio permite configurar el servidor HestiaCP (Debian / Ubuntu VPS) como u
    * Importar `windows-pc.conf` en el cliente WireGuard para Windows y activar el tunel.
    * Conectarse directamente a la IP VPN del homelab (`10.66.66.3`) o a cualquier equipo de la red `192.168.1.0/24`.
 
+## Escenario: Acceder a Ollama local (Windows) desde el VPS
+
+Permite que aplicaciones alojadas en el VPS (Laravel, Node.js, n8n, Python) consuman modelos de Ollama ejecutandose en tu PC Windows sin exponer el puerto `11434` a Internet.
+
+1. Verificar la IP VPN asignada al PC en **Server -> VPN** (por ejemplo `10.66.66.2`).
+2. En Windows, configurar `OLLAMA_HOST` para escuchar en la red VPN (o en `0.0.0.0:11434` si tambien lo usas en `localhost`):
+   ```powershell
+   setx OLLAMA_HOST "0.0.0.0:11434"
+   ```
+   Reiniciar Ollama completamente desde la bandeja del sistema y verificar con `netstat -ano | findstr 11434`.
+3. En PowerShell como Administrador, restringir el puerto `11434` unicamente a la IP del servidor VPN (`10.66.66.1`):
+   ```powershell
+   New-NetFirewallRule -DisplayName "Ollama WireGuard Only" -Direction Inbound -Protocol TCP -LocalPort 11434 -RemoteAddress 10.66.66.1 -Action Allow
+   ```
+4. Verificar conectividad desde el VPS:
+   ```bash
+   curl http://10.66.66.2:11434/api/tags
+   ```
+   Configurar `http://10.66.66.2:11434` como endpoint de Ollama en las aplicaciones del VPS (si se usa proxy inverso en Nginx, establecer `proxy_read_timeout 300s;`).
+
+### Consumir Ollama desde un proyecto web alojado en el VPS (ejemplo: pirulug.com)
+
+Cuando un sitio web alojado en el propio VPS necesita comunicarse con Ollama en tu PC a traves del tunel WireGuard, existen dos opciones:
+
+#### Opcion 1 (Recomendada): Llamada directa desde el backend
+
+El frontend del navegador nunca debe conectarse directamente a la IP de la VPN (`10.66.66.2`). El backend de tu proyecto (PHP/Laravel, Node.js, Python) se ejecuta en el mismo VPS y si tiene acceso directo al tunel.
+
+Ejemplo en Laravel / PHP (`.env` y controlador):
+
+```env
+OLLAMA_HOST="http://10.66.66.2:11434"
+```
+
+```php
+$response = Http::timeout(120)->post(env("OLLAMA_HOST") . "/api/generate", [
+    "model" => "llama3",
+    "prompt" => $request->input("prompt"),
+    "stream" => false,
+]);
+```
+
+Ejemplo en Node.js:
+
+```javascript
+const res = await fetch("http://10.66.66.2:11434/api/generate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "llama3", prompt: "Hola", stream: false }),
+});
+```
+
+#### Opcion 2 (Opcional): Proxy inverso en Nginx con autenticacion
+
+Si necesitas exponer un endpoint bajo tu dominio (`https://pirulug.com/ollama/`) para que lo consuma otro servicio externo o el frontend, protege la ruta con un token Bearer en `/home/<usuario>/conf/web/pirulug.com/nginx.ssl.conf_ollama`:
+
+```nginx
+location /ollama/ {
+    if ($http_authorization != "Bearer TU_TOKEN_SECRETO_LARGO") {
+        return 401;
+    }
+
+    proxy_pass http://10.66.66.2:11434/;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_buffering off;
+    proxy_read_timeout 300s;
+}
+```
+
+Validar y recargar Nginx en el VPS:
+
+```bash
+nginx -t && systemctl reload nginx
+```
+
+
