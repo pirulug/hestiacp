@@ -19,33 +19,47 @@ if (empty($token)) {
 	exit();
 }
 
-$page = max(1, (int) ($_GET["page"] ?? 1));
-$res = hestia_github_api_request(
-	"https://api.github.com/installation/repositories?per_page=100&page=" . $page,
-	$token,
-);
-
-if ($res["code"] !== 200 || !isset($res["json"]["repositories"])) {
-	http_response_code(502);
-	echo json_encode([
-		"status" => "error",
-		"message" => $res["json"]["message"] ?? "Failed to fetch repositories from GitHub",
-	]);
-	exit();
-}
-
 $repos = [];
-foreach ($res["json"]["repositories"] as $r) {
-	$repos[] = [
-		"full_name" => $r["full_name"] ?? "",
-		"name" => $r["name"] ?? "",
-		"owner" => $r["owner"]["login"] ?? "",
-		"private" => !empty($r["private"]),
-		"default_branch" => $r["default_branch"] ?? "main",
-		"clone_url" => $r["clone_url"] ?? "",
-		"html_url" => $r["html_url"] ?? "",
-		"pushed_at" => $r["pushed_at"] ?? "",
-	];
+$total_count = 0;
+$max_pages = 10;
+
+for ($page = 1; $page <= $max_pages; $page++) {
+	$res = hestia_github_api_request(
+		"https://api.github.com/installation/repositories?per_page=100&page=" . $page,
+		$token,
+	);
+
+	if ($res["code"] !== 200 || !isset($res["json"]["repositories"])) {
+		if ($page === 1) {
+			http_response_code(502);
+			echo json_encode([
+				"status" => "error",
+				"message" => $res["json"]["message"] ?? "Failed to fetch repositories from GitHub",
+			]);
+			exit();
+		}
+		break;
+	}
+
+	$total_count = (int) ($res["json"]["total_count"] ?? 0);
+	$batch = $res["json"]["repositories"];
+
+	foreach ($batch as $r) {
+		$repos[] = [
+			"full_name" => $r["full_name"] ?? "",
+			"name" => $r["name"] ?? "",
+			"owner" => $r["owner"]["login"] ?? "",
+			"private" => !empty($r["private"]),
+			"default_branch" => $r["default_branch"] ?? "main",
+			"clone_url" => $r["clone_url"] ?? "",
+			"html_url" => $r["html_url"] ?? "",
+			"pushed_at" => $r["pushed_at"] ?? "",
+		];
+	}
+
+	if (count($batch) < 100 || ($total_count > 0 && count($repos) >= $total_count)) {
+		break;
+	}
 }
 
 usort($repos, function ($a, $b) {
@@ -54,6 +68,6 @@ usort($repos, function ($a, $b) {
 
 echo json_encode([
 	"status" => "success",
-	"total_count" => (int) ($res["json"]["total_count"] ?? count($repos)),
+	"total_count" => $total_count > 0 ? $total_count : count($repos),
 	"repositories" => $repos,
 ]);

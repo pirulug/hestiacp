@@ -108,13 +108,27 @@
 				<div id="gh_repos_container">
 					<p><?= tohtml(_("Cargando repositorios desde GitHub...")) ?></p>
 				</div>
+				<div id="gh_repos_pagination" style="display: none; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(128, 128, 128, 0.2);">
+					<span id="gh_page_info" style="font-size: 13px; opacity: 0.8;"></span>
+					<div style="display: flex; gap: 8px; align-items: center;">
+						<button type="button" id="gh_prev_btn" class="button button-secondary" style="font-size: 12px; padding: 5px 12px;" onclick="changeGhPage(-1)">
+							<i class="bi bi-chevron-left u-mr5"></i><?= tohtml(_("Anterior")) ?>
+						</button>
+						<button type="button" id="gh_next_btn" class="button button-secondary" style="font-size: 12px; padding: 5px 12px;" onclick="changeGhPage(1)">
+							<?= tohtml(_("Siguiente")) ?><i class="bi bi-chevron-right u-ml5"></i>
+						</button>
+					</div>
+				</div>
 			</div>
 
 			<script>
 				const ghDomains = <?= json_encode(array_keys($user_domains)) ?>;
 				const ghCsrfToken = <?= json_encode($_SESSION["token"]) ?>;
+				const ghPageSize = 18;
 				let ghAllRepos = [];
+				let ghFilteredRepos = [];
 				let ghCurrentFilter = "all";
+				let ghCurrentPage = 1;
 
 				async function loadGhRepos() {
 					const box = document.getElementById("gh_repos_container");
@@ -134,6 +148,7 @@
 
 				function setGhFilter(filter, btn) {
 					ghCurrentFilter = filter;
+					ghCurrentPage = 1;
 					document.querySelectorAll(".gh-filter-pill").forEach(p => p.classList.remove("is-active"));
 					if (btn) btn.classList.add("is-active");
 					filterGhRepos();
@@ -141,12 +156,23 @@
 
 				function filterGhRepos() {
 					const q = (document.getElementById("gh_repo_search").value || "").toLowerCase();
-					const filtered = ghAllRepos.filter(r => {
+					ghFilteredRepos = ghAllRepos.filter(r => {
 						if (ghCurrentFilter === "private" && !r.private) return false;
 						if (ghCurrentFilter === "public" && r.private) return false;
 						return r.full_name.toLowerCase().includes(q);
 					});
-					renderGhRepos(filtered);
+					ghCurrentPage = 1;
+					renderGhRepos();
+				}
+
+				function changeGhPage(delta) {
+					const totalPages = Math.max(1, Math.ceil(ghFilteredRepos.length / ghPageSize));
+					const next = ghCurrentPage + delta;
+					if (next < 1 || next > totalPages) return;
+					ghCurrentPage = next;
+					renderGhRepos();
+					const box = document.getElementById("gh_repos_container");
+					if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
 				}
 
 				function deployGhRepo(idx, fullName, defaultBranch) {
@@ -160,14 +186,21 @@
 					window.location.href = url;
 				}
 
-				function renderGhRepos(repos) {
+				function renderGhRepos() {
 					const box = document.getElementById("gh_repos_container");
-					if (!repos.length) {
+					const pagBar = document.getElementById("gh_repos_pagination");
+					if (!ghFilteredRepos.length) {
 						box.innerHTML = "<p>No se encontraron repositorios con ese filtro. Haz clic en 'Administrar repositorios en GitHub' para otorgar acceso.</p>";
+						if (pagBar) pagBar.style.display = "none";
 						return;
 					}
+					const totalPages = Math.max(1, Math.ceil(ghFilteredRepos.length / ghPageSize));
+					if (ghCurrentPage > totalPages) ghCurrentPage = totalPages;
+					const start = (ghCurrentPage - 1) * ghPageSize;
+					const pageItems = ghFilteredRepos.slice(start, start + ghPageSize);
+
 					let html = "<div class=\"gh-repos-grid\">";
-					repos.forEach((r, idx) => {
+					pageItems.forEach((r, idx) => {
 						const safeName = r.full_name.replace(/</g, "&lt;");
 						const safeBranch = (r.default_branch || "main").replace(/</g, "&lt;");
 						const badge = r.private
@@ -201,6 +234,14 @@
 					});
 					html += "</div>";
 					box.innerHTML = html;
+
+					if (pagBar) {
+						pagBar.style.display = "flex";
+						document.getElementById("gh_page_info").textContent =
+							"Mostrando " + (start + 1) + "-" + (start + pageItems.length) + " de " + ghFilteredRepos.length + " repositorios (Página " + ghCurrentPage + " de " + totalPages + ")";
+						document.getElementById("gh_prev_btn").disabled = ghCurrentPage <= 1;
+						document.getElementById("gh_next_btn").disabled = ghCurrentPage >= totalPages;
+					}
 				}
 
 				loadGhRepos();
