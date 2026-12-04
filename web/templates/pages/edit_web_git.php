@@ -91,7 +91,8 @@ $git_user_query =
 							</div>
 							<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
 								<div>
-									<label for="gh_picker_repo" class="form-label" style="font-size: 12px;"><?= tohtml(_("Seleccionar repositorio")) ?></label>
+									<label for="gh_picker_search" class="form-label" style="font-size: 12px;"><?= tohtml(_("Buscar y seleccionar repositorio")) ?></label>
+									<input type="text" id="gh_picker_search" class="form-control u-mb5" placeholder="<?= tohtml(_("Escribe para filtrar repositorios...")) ?>" oninput="filterGitHubRepoPicker(this.value)" style="font-size: 12px; padding: 5px 10px;">
 									<select id="gh_picker_repo" class="form-select" onchange="onGitHubRepoSelected(this.value)">
 										<option value=""><?= tohtml(_("Cargando repositorios...")) ?></option>
 									</select>
@@ -112,6 +113,29 @@ $git_user_query =
 								const repoSelect = document.getElementById("gh_picker_repo");
 								const branchSelect = document.getElementById("gh_picker_branch");
 								const repoMap = {};
+								let allReposList = [];
+
+								function renderRepoOptions(list, query) {
+									const q = (query || "").trim().toLowerCase();
+									const filtered = q ? list.filter(r => r.full_name.toLowerCase().includes(q)) : list;
+									const placeholder = q
+										? "-- " + filtered.length + " coincidencia" + (filtered.length === 1 ? "" : "s") + " --"
+										: "-- Elige un repositorio de GitHub (" + list.length + ") --";
+									let opts = "<option value=\"\">" + placeholder + "</option>";
+									let matchedFull = "";
+									filtered.forEach(r => {
+										const vis = r.private ? " [Privado]" : " [Público]";
+										const isMatch = !q && currentRepoUrl && currentRepoUrl.toLowerCase().includes(r.full_name.toLowerCase());
+										if (isMatch) matchedFull = r.full_name;
+										opts += "<option value=\"" + r.full_name.replace(/"/g, "&quot;") + "\"" + (isMatch ? " selected" : "") + ">" + r.full_name.replace(/</g, "&lt;") + vis + "</option>";
+									});
+									repoSelect.innerHTML = opts;
+									return matchedFull;
+								}
+
+								window.filterGitHubRepoPicker = function(query) {
+									renderRepoOptions(allReposList, query);
+								};
 
 								fetch("/api/github/repos.php" + (ghOwnerParam ? "?user=" + encodeURIComponent(ghOwnerParam) : ""))
 									.then(r => r.json())
@@ -120,16 +144,9 @@ $git_user_query =
 											repoSelect.innerHTML = "<option value=\"\">No se pudieron cargar los repositorios de GitHub</option>";
 											return;
 										}
-										let opts = "<option value=\"\">-- Elige un repositorio de GitHub --</option>";
-										let matchedFull = "";
-										data.repositories.forEach(r => {
-											repoMap[r.full_name] = r;
-											const vis = r.private ? " [Privado]" : " [Público]";
-											const isMatch = currentRepoUrl && currentRepoUrl.toLowerCase().includes(r.full_name.toLowerCase());
-											if (isMatch) matchedFull = r.full_name;
-											opts += "<option value=\"" + r.full_name.replace(/"/g, "&quot;") + "\"" + (isMatch ? " selected" : "") + ">" + r.full_name.replace(/</g, "&lt;") + vis + "</option>";
-										});
-										repoSelect.innerHTML = opts;
+										allReposList = data.repositories;
+										allReposList.forEach(r => { repoMap[r.full_name] = r; });
+										const matchedFull = renderRepoOptions(allReposList, "");
 										if (matchedFull) {
 											loadBranchesForRepo(matchedFull, currentBranchVal || repoMap[matchedFull].default_branch);
 										}
