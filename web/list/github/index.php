@@ -20,7 +20,7 @@ if ($action === "disconnect") {
 	unset($output);
 	unset($_SESSION["github_token_cache"][$user_plain]);
 	if (empty($_SESSION["error_msg"])) {
-		$_SESSION["ok_msg"] = _("GitHub account disconnected.");
+		$_SESSION["ok_msg"] = _("Cuenta de GitHub desconectada.");
 	}
 	header("Location: /list/github/");
 	exit();
@@ -35,7 +35,7 @@ if ($action === "delete_app" && $is_github_admin) {
 	if (empty($_SESSION["error_msg"])) {
 		unset($_SESSION["GITHUB_APP"]);
 		unset($_SESSION["GITHUB_APP_SLUG"]);
-		$_SESSION["ok_msg"] = _("System GitHub App configuration removed.");
+		$_SESSION["ok_msg"] = _("Configuración de la GitHub App eliminada.");
 	}
 	header("Location: /list/github/");
 	exit();

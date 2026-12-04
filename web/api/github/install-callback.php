@@ -9,7 +9,14 @@ $installation_id = trim($_GET["installation_id"] ?? "");
 $state = trim($_GET["state"] ?? "");
 
 if (empty($installation_id) || !ctype_digit($installation_id)) {
-	$_SESSION["error_msg"] = _("Missing or invalid GitHub installation ID.");
+	$_SESSION["error_msg"] = _("ID de instalación de GitHub faltante o inválido.");
+	header("Location: /list/github/");
+	exit();
+}
+
+$state_data = hestia_github_verify_state($state);
+if ($state_data === null || ($state_data["flow"] ?? "") !== "install") {
+	$_SESSION["error_msg"] = _("El estado de instalación de GitHub expiró o no es válido. Inténtalo de nuevo.");
 	header("Location: /list/github/");
 	exit();
 }
@@ -17,16 +24,11 @@ if (empty($installation_id) || !ctype_digit($installation_id)) {
 $target_user = $user_plain;
 $return_domain = "";
 
-if (!empty($state)) {
-	$state_data = hestia_github_verify_state($state);
-	if ($state_data !== null && ($state_data["flow"] ?? "") === "install") {
-		if (!empty($state_data["user"]) && ($_SESSION["userContext"] === "admin" || $state_data["user"] === $user_plain)) {
-			$target_user = $state_data["user"];
-		}
-		if (!empty($state_data["domain"])) {
-			$return_domain = $state_data["domain"];
-		}
-	}
+if (!empty($state_data["user"]) && ($_SESSION["userContext"] === "admin" || $state_data["user"] === $user_plain)) {
+	$target_user = $state_data["user"];
+}
+if (!empty($state_data["domain"])) {
+	$return_domain = $state_data["domain"];
 }
 
 // Save installation first, then resolve account login from installation repositories
@@ -68,7 +70,7 @@ if (empty($_SESSION["error_msg"])) {
 			);
 		}
 	}
-	$_SESSION["ok_msg"] = _("GitHub account connected successfully. You can now select repositories and deploy with one click.");
+	$_SESSION["ok_msg"] = _("Cuenta de GitHub conectada correctamente. Ya puedes seleccionar repositorios y desplegar en un clic.");
 }
 
 if (!empty($return_domain)) {

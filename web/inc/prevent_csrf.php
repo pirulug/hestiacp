@@ -16,7 +16,11 @@ if (
 } // Localhost only
 if (
 	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web/api/index.php" ||
-	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web//api/index.php"
+	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web//api/index.php" ||
+	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web/api/github/manifest-callback.php" ||
+	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web//api/github/manifest-callback.php" ||
+	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web/api/github/install-callback.php" ||
+	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web//api/github/install-callback.php"
 ) {
 	$check_csrf = false;
 } // Own check

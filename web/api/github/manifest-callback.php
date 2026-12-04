@@ -9,14 +9,14 @@ $code = trim($_GET["code"] ?? "");
 $state = trim($_GET["state"] ?? "");
 
 if (empty($code)) {
-	$_SESSION["error_msg"] = _("Missing GitHub App manifest conversion code.");
+	$_SESSION["error_msg"] = _("Falta el código de verificación de la GitHub App.");
 	header("Location: /list/github/");
 	exit();
 }
 
 $state_data = hestia_github_verify_state($state);
 if ($state_data === null || ($state_data["flow"] ?? "") !== "manifest") {
-	$_SESSION["error_msg"] = _("Invalid or expired GitHub App setup state. Please try again.");
+	$_SESSION["error_msg"] = _("El estado de configuración de GitHub expiró o no es válido. Inténtalo de nuevo.");
 	header("Location: /list/github/");
 	exit();
 }
@@ -25,7 +25,7 @@ $scope = $state_data["scope"] ?? "system";
 $is_admin_direct = $_SESSION["userContext"] === "admin" && empty($_SESSION["look"]);
 
 if ($scope === "system" && !$is_admin_direct) {
-	$_SESSION["error_msg"] = _("Only the server administrator can configure the system-wide GitHub App.");
+	$_SESSION["error_msg"] = _("Solo el administrador del servidor puede configurar la GitHub App global.");
 	header("Location: /list/github/");
 	exit();
 }
@@ -38,7 +38,7 @@ $res = hestia_github_api_request(
 
 if ($res["code"] !== 201 || empty($res["json"]["id"]) || empty($res["json"]["pem"])) {
 	$msg = $res["json"]["message"] ?? ($res["error"] ?: "HTTP " . $res["code"]);
-	$_SESSION["error_msg"] = sprintf(_("GitHub App creation failed: %s"), htmlspecialchars($msg));
+	$_SESSION["error_msg"] = sprintf(_("Error al crear la GitHub App: %s"), htmlspecialchars($msg));
 	header("Location: /list/github/");
 	exit();
 }
@@ -110,7 +110,7 @@ if ($scope === "user") {
 		$_SESSION["GITHUB_APP"] = "yes";
 		$_SESSION["GITHUB_APP_SLUG"] = (string) ($app["slug"] ?? "");
 		$_SESSION["ok_msg"] = sprintf(
-			_("GitHub App (%s) has been created and configured automatically."),
+			_("La GitHub App (%s) se creó y configuró automáticamente."),
 			htmlspecialchars((string) ($app["slug"] ?? $app["id"])),
 		);
 	}
