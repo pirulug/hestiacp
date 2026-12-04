@@ -129,29 +129,49 @@ class Hestia_API {
 	}
 }
 
-function verify_token($database, $user, $api, $time, $token) {
+/*
+ * Keyed signature over every field the request carries, including host.
+ *
+ * This must never fall back to bcrypt-based password hashing: bcrypt only
+ * considers the first 72 bytes of its input. With the key appended last, a long
+ * attacker-controlled field (e.g. an oversized "exp") could push the key past
+ * byte 72 so it was ignored, letting a token be forged offline without knowing
+ * the key. HMAC-SHA256 has no such length limit, covers the whole message, and
+ * is compared in constant time with hash_equals().
+ */
+function sso_expected_token($database, $user, $ip, $time, $host) {
+	return hash_hmac(
+		"sha256",
+		implode("\0", [$database, $user, $ip, (string) $time, $host]),
+		PHPMYADMIN_KEY,
+	);
+}
+
+function verify_token($database, $user, $api, $time, $host, $token) {
+	if (!is_string($token)) {
+		$token = "";
+	}
 	$candidates = $api->get_candidate_ips();
 	foreach ($candidates as $candidate_ip) {
-		if (password_verify($database . $user . $candidate_ip . $time . PHPMYADMIN_KEY, $token)) {
-			return true;
+		$expected = sso_expected_token($database, $user, $candidate_ip, $time, $host);
+		if (hash_equals($expected, $token)) {
+			return;
 		}
-		if (
-			isset($_SERVER["SERVER_ADDR"]) &&
-			password_verify($database . $user . $_SERVER["SERVER_ADDR"] . "|" . $candidate_ip . $time . PHPMYADMIN_KEY, $token)
-		) {
-			return true;
+		if (isset($_SERVER["SERVER_ADDR"])) {
+			$expected_prefixed = sso_expected_token(
+				$database,
+				$user,
+				$_SERVER["SERVER_ADDR"] . "|" . $candidate_ip,
+				$time,
+				$host,
+			);
+			if (hash_equals($expected_prefixed, $token)) {
+				return;
+			}
 		}
 	}
-	if (password_verify($database . $user . $time . PHPMYADMIN_KEY, $token)) {
-		return true;
-	}
-
-	trigger_error(
-		"Access denied: There is a security token mismatch for database " . htmlspecialchars($database) . " and user " . htmlspecialchars($user) . " (" . $time . ")",
-		E_USER_WARNING,
-	);
+	trigger_error("Access denied: There is a security token mismatch " . $time, E_USER_WARNING);
 	session_invalid();
-	return false;
 }
 
 /* Need to have cookie visible from parent directory */
@@ -217,14 +237,20 @@ if (!empty($_GET)) {
 			$user = $_GET["user"];
 			$host = !empty($_GET["host"]) ? $_GET["host"] : "localhost";
 			$token = $_GET["hestia_token"];
-			if (is_numeric($_GET["exp"])) {
-				$time = $_GET["exp"];
+			// A plain Unix timestamp: digits only and short. Rejecting long
+			// values also stops "exp" being used to pad the signed message.
+			if (
+				isset($_GET["exp"]) &&
+				ctype_digit((string) $_GET["exp"]) &&
+				strlen((string) $_GET["exp"]) <= 12
+			) {
+				$time = (int) $_GET["exp"];
 			} else {
 				$time = 0;
 			}
 
 			if ($time + 60 > time()) {
-				verify_token($database, $user, $api, $time, $token);
+				verify_token($database, $user, $api, $time, $host, $token);
 				$id = session_id();
 				//create a new temp user
 				$data = $api->create_temp_user($database, $user, $host);

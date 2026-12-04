@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v2026-12-1] - PiruHost Fork Release
+
+- Integrate HestiaCP 1.10.10 Service Release (security hardening for phpMyAdmin SSO HMAC-SHA256, exact MySQL grants, v-dump-site, docroot/FTP/cron validation, hestia-nginx 1.30.8, smtp_relay.conf permissions, v-delete-user optional backup removal)
+- Add support for PHP 8.6 across backend, installers, and Server Configure UI
+- Update SnappyMail to 3.1.4, Roundcube to 1.7.7, Sury repositories for Ubuntu, and non-major dev dependencies including jsdom v31
+- Include PHP-FPM pre-restart validation, Force SSL/HSTS/FastCGI preservation on suspend, Exim/Dovecot 2.4 fixes, NAT quick installer fix, and `1.10.10.sh` upgrade script
+
 ## [v2026-11-7] - PiruHost Fork Release
 
 - Improve Quick Install App catalog (`list_webapps.php`) with live search, category filters, descriptions, and PHP compatibility status

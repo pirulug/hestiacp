@@ -44,14 +44,14 @@ fi
 #                       Action                             #
 #----------------------------------------------------------#
 
-apikey=$(grep "API_KEY" /usr/share/phpmyadmin/hestia-sso.php | sed -E 's/.*API_KEY.*["'\''"]([^"'\''"]+)["'\''"].*/\1/')
+# API_KEY is written double-quoted: define("API_KEY", "<key>");
+apikey=$(grep -Po 'define\("API_KEY", "\K[^"]*' /usr/share/phpmyadmin/hestia-sso.php)
 
 if [ -n "$apikey" ]; then
 	if [ -z "$(echo "$apikey" | grep ":")" ]; then
 		$BIN/v-revoke-api-key "$apikey"
 	else
-		key_id=$(echo "$apikey" | cut -d ":" -f1)
-		$BIN/v-delete-access-key "$key_id"
+		$BIN/v-delete-access-key "$(echo "$apikey" | cut -d ":" -f1)"
 	fi
 fi
 
