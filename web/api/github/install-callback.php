@@ -1,6 +1,23 @@
 <?php
 use function Hestiacp\quoteshellarg\quoteshellarg;
 
+// SameSite=Strict session cookies are omitted on cross-site redirects from github.com.
+// Bounce once on same-origin before starting PHP session so the real session cookie is sent.
+if (empty($_COOKIE[session_name()]) && empty($_GET["_cb"])) {
+	$params = $_GET;
+	$params["_cb"] = "1";
+	$self = strtok($_SERVER["REQUEST_URI"] ?? "/api/github/install-callback.php", "?");
+	$next_url = $self . "?" . http_build_query($params);
+	header("Content-Type: text/html; charset=utf-8");
+	echo "<!doctype html><html><head><meta charset=\"utf-8\">";
+	echo "<meta http-equiv=\"refresh\" content=\"0;url=" . htmlspecialchars($next_url, ENT_QUOTES, "UTF-8") . "\">";
+	echo "</head><body style=\"background:#1c1c1c;color:#fff;font-family:sans-serif;padding:40px;text-align:center;\">";
+	echo "<p>Completando conexión con GitHub...</p>";
+	echo "<script>window.location.replace(" . json_encode($next_url) . ");</script>";
+	echo "</body></html>";
+	exit();
+}
+
 ob_start();
 include $_SERVER["DOCUMENT_ROOT"] . "/inc/main.php";
 require_once $_SERVER["DOCUMENT_ROOT"] . "/inc/github_app.php";
