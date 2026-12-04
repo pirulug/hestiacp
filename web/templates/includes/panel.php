@@ -467,37 +467,19 @@
 					<?php } ?>
 				<?php } ?>
 
-				<!-- VPN tab (WireGuard) -->
-				<?php if ($_SESSION["userContext"] === "admin" && empty($_SESSION["look"]) && isset($_SESSION["VPN_SYSTEM"]) && $_SESSION["VPN_SYSTEM"] === "wireguard") { ?>
-					<li class="main-menu-item">
-						<a class="main-menu-item-link <?php if ($TAB == "VPN") {
-       	echo "active";
-       } ?>" href="/list/vpn/" title="<?= _("WireGuard VPN") ?>">
-							<p class="main-menu-item-label"><?= _("VPN") ?><i class="bi bi-shield-lock"></i></p>
-							<ul class="main-menu-stats">
-								<li>
-									<?= _("Service") ?>: <span class="u-text-bold">WireGuard</span>
-								</li>
-							</ul>
-						</a>
-					</li>
-				<?php } ?>
-
 				<!-- GitHub App tab (Vercel/Dokploy style deploys) -->
-				<?php if (($_SESSION["userContext"] === "admin" && empty($_SESSION["look"])) || (isset($_SESSION["GITHUB_APP"]) && $_SESSION["GITHUB_APP"] === "yes")) { ?>
-					<li class="main-menu-item">
-						<a class="main-menu-item-link <?php if ($TAB == "GITHUB") {
-       	echo "active";
-       } ?>" href="/list/github/" title="<?= _("GitHub App") ?>">
-							<p class="main-menu-item-label"><?= _("GitHub") ?><i class="bi bi-github"></i></p>
-							<ul class="main-menu-stats">
-								<li>
-									<?= _("Deploy") ?>: <span class="u-text-bold"><?= isset($_SESSION["GITHUB_APP"]) && $_SESSION["GITHUB_APP"] === "yes" ? _("Active") : _("Setup") ?></span>
-								</li>
-							</ul>
-						</a>
-					</li>
-				<?php } ?>
+				<li class="main-menu-item">
+					<a class="main-menu-item-link <?php if ($TAB == "GITHUB") {
+      	echo "active";
+      } ?>" href="/list/github/" title="<?= _("GitHub App") ?>">
+						<p class="main-menu-item-label"><?= _("GitHub") ?><i class="bi bi-github"></i></p>
+						<ul class="main-menu-stats">
+							<li>
+								<?= _("Deploy") ?>: <span class="u-text-bold"><?= isset($_SESSION["GITHUB_APP"]) && $_SESSION["GITHUB_APP"] === "yes" ? _("Active") : _("Setup") ?></span>
+							</li>
+						</ul>
+					</a>
+				</li>
 
 			</ul>
 		</div>
