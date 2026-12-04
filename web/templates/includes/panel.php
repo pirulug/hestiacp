@@ -468,15 +468,22 @@
 				<?php } ?>
 
 				<!-- GitHub App tab (Vercel/Dokploy style deploys) -->
+				<?php $gh_nav_account = $_SESSION["GITHUB_CONNECTED"][$user] ?? ""; ?>
 				<li class="main-menu-item">
 					<a class="main-menu-item-link <?php if ($TAB == "GITHUB") {
       	echo "active";
       } ?>" href="/list/github/" title="<?= _("GitHub App") ?>">
 						<p class="main-menu-item-label"><?= _("GitHub") ?><i class="bi bi-github"></i></p>
 						<ul class="main-menu-stats">
-							<li>
-								<?= _("Deploy") ?>: <span class="u-text-bold"><?= isset($_SESSION["GITHUB_APP"]) && $_SESSION["GITHUB_APP"] === "yes" ? _("Active") : _("Setup") ?></span>
-							</li>
+							<?php if (!empty($gh_nav_account)) { ?>
+								<li>
+									<?= _("cuenta") ?>: <span class="u-text-bold"><?= tohtml($gh_nav_account) ?></span>
+								</li>
+							<?php } else { ?>
+								<li>
+									<?= _("estado") ?>: <span class="u-text-bold"><?= isset($_SESSION["GITHUB_APP"]) && $_SESSION["GITHUB_APP"] === "yes" ? _("conectar") : _("configurar") ?></span>
+								</li>
+							<?php } ?>
 						</ul>
 					</a>
 				</li>

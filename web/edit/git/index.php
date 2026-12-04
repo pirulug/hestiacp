@@ -355,6 +355,18 @@ if (!empty($v_github_user["APP_SLUG"])) {
 		urlencode($gh_state);
 }
 
+// Optional prefill when arriving from /list/github/ repo card
+if (!$v_configured && !empty($_GET["prefill_repo"])) {
+	$prefill_repo = trim($_GET["prefill_repo"]);
+	if (preg_match('/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/', $prefill_repo)) {
+		$v_repo = "https://github.com/" . $prefill_repo . ".git";
+		$v_auth_type = "github_app";
+		if (!empty($_GET["prefill_branch"])) {
+			$v_branch = preg_replace('/[^a-zA-Z0-9._\/-]/', "", trim($_GET["prefill_branch"]));
+		}
+	}
+}
+
 // Render page
 render_page($user, $TAB, "edit_web_git");
 

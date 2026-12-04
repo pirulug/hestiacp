@@ -53,6 +53,11 @@ if ($is_github_admin) {
 exec(HESTIA_CMD . "v-list-user-github " . $user . " json", $out_user, $ret_user);
 $github_user = json_decode(implode("", $out_user), true);
 unset($out_user);
+if (!empty($github_user["CONNECTED"]) && $github_user["CONNECTED"] === "yes") {
+	$_SESSION["GITHUB_CONNECTED"][$user_plain] = $github_user["ACCOUNT_LOGIN"] ?? "conectado";
+} else {
+	unset($_SESSION["GITHUB_CONNECTED"][$user_plain]);
+}
 
 $panel_origin = hestia_github_panel_origin();
 $manifest_state = hestia_github_sign_state(["flow" => "manifest", "scope" => "system", "ts" => time()]);

@@ -2839,3 +2839,139 @@
 		transform: rotate(360deg);
 	}
 }
+
+/* Modern Full-Width Git / GitHub Workspace
+   ========================================================================== */
+
+.form-container-wide {
+	max-width: 100%;
+	margin: 20px 0;
+}
+
+.git-workspace-grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 20px;
+	align-items: start;
+
+	@media (--viewport-large) {
+		grid-template-columns: minmax(460px, 1.15fr) minmax(380px, 0.85fr);
+	}
+}
+
+.git-card {
+	background: rgba(128, 128, 128, 0.06);
+	border: 1px solid rgba(128, 128, 128, 0.22);
+	border-radius: 8px;
+	padding: 18px;
+}
+
+.git-card-accent {
+	background: rgba(47, 129, 247, 0.07);
+	border: 1px solid rgba(47, 129, 247, 0.3);
+	border-radius: 8px;
+	padding: 16px 18px;
+}
+
+.git-terminal-box {
+	background: #14161a;
+	border: 1px solid rgba(128, 128, 128, 0.28);
+	border-radius: 8px;
+	overflow: hidden;
+}
+
+.git-terminal-header {
+	background: #1f232a;
+	padding: 8px 14px;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.git-terminal-tabs {
+	display: flex;
+	gap: 6px;
+}
+
+.git-terminal-tab {
+	background: transparent;
+	border: 1px solid transparent;
+	color: #9ca3af;
+	font-family: monospace;
+	font-size: 12px;
+	padding: 4px 10px;
+	border-radius: 5px;
+	cursor: pointer;
+
+	&.is-active {
+		background: rgba(255, 255, 255, 0.08);
+		border-color: rgba(255, 255, 255, 0.14);
+		color: #fff;
+	}
+}
+
+.git-terminal-pre {
+	margin: 0;
+	padding: 14px 16px;
+	font-family: monospace;
+	font-size: 11.5px;
+	line-height: 1.5;
+	color: #d1d5db;
+	max-height: 380px;
+	min-height: 160px;
+	overflow-y: auto;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.gh-repos-grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 14px;
+
+	@media (--viewport-medium) {
+		grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+	}
+}
+
+.gh-repo-card {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 16px;
+	background: rgba(128, 128, 128, 0.06);
+	border: 1px solid rgba(128, 128, 128, 0.22);
+	border-radius: 8px;
+	transition: border-color 0.15s ease, background-color 0.15s ease;
+
+	&:hover {
+		border-color: rgba(47, 129, 247, 0.55);
+		background: rgba(47, 129, 247, 0.05);
+	}
+}
+
+.gh-filter-pills {
+	display: flex;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.gh-filter-pill {
+	font-size: 12px;
+	padding: 4px 12px;
+	border-radius: 999px;
+	border: 1px solid rgba(128, 128, 128, 0.3);
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+
+	&.is-active {
+		background: #2f81f7;
+		border-color: #2f81f7;
+		color: #fff;
+	}
+}
