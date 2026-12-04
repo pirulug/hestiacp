@@ -65,6 +65,12 @@ upgrade_refresh_config | tee -a $LOG
 # Execute version-specific upgrade scripts
 upgrade_start_routine | tee -a $LOG
 
+# Refresh phpMyAdmin SSO endpoint if still using legacy pre-1.10.10 bcrypt verification
+if [ -f "/usr/share/phpmyadmin/hestia-sso.php" ] && ! grep -q "sso_expected_token" "/usr/share/phpmyadmin/hestia-sso.php" 2>/dev/null; then
+	"$BIN/v-delete-sys-pma-sso" quiet > /dev/null 2>&1 || true
+	"$BIN/v-add-sys-pma-sso" quiet > /dev/null 2>&1 || true
+fi
+
 # Run upgrades of dependencies
 source_conf "$HESTIA_BACKUP/upgrade.conf"
 
