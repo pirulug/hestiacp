@@ -54,8 +54,14 @@ update_forgejo_root_url() {
 
 case "$action" in
 	start)
+		chown root:forgejo /etc/forgejo /etc/forgejo/app.ini 2>/dev/null || true
+		chmod 770 /etc/forgejo 2>/dev/null || true
+		chmod 660 /etc/forgejo/app.ini 2>/dev/null || true
 		systemctl start forgejo > /dev/null 2>&1
-		check_result $? "Failed to start forgejo service" "$E_RESTART"
+		if [ $? -ne 0 ]; then
+			err_detail=$(journalctl -u forgejo -n 3 --no-pager -o cat 2>/dev/null | tr '\n' ' ')
+			check_result "$E_RESTART" "Failed to start forgejo service: ${err_detail}"
+		fi
 		"$BIN/v-log-action" "system" "Info" "System" "Started Forgejo Git server."
 		;;
 	stop)
@@ -64,8 +70,14 @@ case "$action" in
 		"$BIN/v-log-action" "system" "Info" "System" "Stopped Forgejo Git server."
 		;;
 	restart)
+		chown root:forgejo /etc/forgejo /etc/forgejo/app.ini 2>/dev/null || true
+		chmod 770 /etc/forgejo 2>/dev/null || true
+		chmod 660 /etc/forgejo/app.ini 2>/dev/null || true
 		systemctl restart forgejo > /dev/null 2>&1
-		check_result $? "Failed to restart forgejo service" "$E_RESTART"
+		if [ $? -ne 0 ]; then
+			err_detail=$(journalctl -u forgejo -n 3 --no-pager -o cat 2>/dev/null | tr '\n' ' ')
+			check_result "$E_RESTART" "Failed to restart forgejo service: ${err_detail}"
+		fi
 		"$BIN/v-log-action" "system" "Info" "System" "Restarted Forgejo Git server."
 		;;
 	root_url)
