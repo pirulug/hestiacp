@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v2026-12-3] - PiruHost Fork Release
+
+- Add admin-only self-hosted Forgejo Git Server backed by MariaDB (`v-add-sys-git-server`, `v-list-sys-git-server`, `v-change-sys-git-server`, `v-delete-sys-git-server`) accessible at `https://<hostname>/git/` (port 443 like phpMyAdmin) or via dedicated subdomain with Let's Encrypt SSL
+- Add per-user 1-click GitHub App setup (`v-add-user-github-app`), SameSite=Strict callback bounce fix, CSRF allowlist for HMAC-verified GitHub callbacks, full repository pagination, live repo search, and Spanish UI
+- Modernize panel UX with 100% full-width layout (`32px` side margins), 2-column `/edit/git/` workspace with unified live log tabs, multi-column `/list/github/` grid with pagination, and VPN moved exclusively to Server toolbar
+- Add zero-config VPN auto-provisioning API (`/api/vpn/auto.php` and `v-auto-vpn-client`) by device hostname
+- Auto-refresh legacy phpMyAdmin SSO endpoints in `postinst` after 1.10.10 HMAC-SHA256 upgrade
+
 ## [v2026-12-2] - PiruHost Fork Release
 
 - Add GitHub App integration (Vercel/Dokploy style) with 1-click Manifest Flow setup (`v-add-sys-github-app`, `v-list-sys-github-app`, `v-delete-sys-github-app`)

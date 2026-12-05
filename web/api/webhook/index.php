@@ -57,11 +57,11 @@ $user = $_GET["user"] ?? "";
 $domain = $_GET["domain"] ?? "";
 $secret = $_GET["secret"] ?? "";
 
-// Detect headers
-$event_type = $_SERVER["HTTP_X_GITHUB_EVENT"] ?? $_SERVER["HTTP_X_GITLAB_EVENT"] ?? $_SERVER["HTTP_X_EVENT_KEY"] ?? "push";
-$delivery_id = $_SERVER["HTTP_X_GITHUB_DELIVERY"] ?? $_SERVER["HTTP_X_REQUEST_ID"] ?? "-";
+// Detect headers (GitHub, Forgejo, Gitea, GitLab, Bitbucket)
+$event_type = $_SERVER["HTTP_X_GITHUB_EVENT"] ?? $_SERVER["HTTP_X_FORGEJO_EVENT"] ?? $_SERVER["HTTP_X_GITEA_EVENT"] ?? $_SERVER["HTTP_X_GITLAB_EVENT"] ?? $_SERVER["HTTP_X_EVENT_KEY"] ?? "push";
+$delivery_id = $_SERVER["HTTP_X_GITHUB_DELIVERY"] ?? $_SERVER["HTTP_X_FORGEJO_DELIVERY"] ?? $_SERVER["HTTP_X_GITEA_DELIVERY"] ?? $_SERVER["HTTP_X_REQUEST_ID"] ?? "-";
 
-if (empty($user) || empty($domain) || (empty($secret) && empty($_SERVER["HTTP_X_HUB_SIGNATURE_256"]) && empty($_SERVER["HTTP_X_GITLAB_TOKEN"]))) {
+if (empty($user) || empty($domain) || (empty($secret) && empty($_SERVER["HTTP_X_HUB_SIGNATURE_256"]) && empty($_SERVER["HTTP_X_FORGEJO_SIGNATURE"]) && empty($_SERVER["HTTP_X_GITEA_SIGNATURE"]) && empty($_SERVER["HTTP_X_GITLAB_TOKEN"]))) {
 	http_response_code(400);
 	$msg = "Missing required parameters (user, domain, secret)";
 	echo json_encode(["status" => "error", "message" => $msg]);
@@ -109,13 +109,19 @@ if (($git_data["CONFIGURED"] ?? "no") !== "yes" || empty($git_data["WEBHOOK_SECR
 $payload_raw = file_get_contents("php://input");
 $payload = !empty($payload_raw) ? json_decode($payload_raw, true) : [];
 
-// Verify secret token (Query param, GitHub HMAC signature or GitLab token)
+// Verify secret token (Query param, GitHub/Forgejo/Gitea HMAC signature or GitLab token)
 $raw_secret_valid = false;
 if (!empty($secret) && hash_equals($git_data["WEBHOOK_SECRET"], $secret)) {
 	$raw_secret_valid = true;
 } elseif (!empty($_SERVER["HTTP_X_HUB_SIGNATURE_256"])) {
 	$expected_sig = "sha256=" . hash_hmac("sha256", $payload_raw, $git_data["WEBHOOK_SECRET"]);
 	if (hash_equals($expected_sig, $_SERVER["HTTP_X_HUB_SIGNATURE_256"])) {
+		$raw_secret_valid = true;
+	}
+} elseif (!empty($_SERVER["HTTP_X_FORGEJO_SIGNATURE"]) || !empty($_SERVER["HTTP_X_GITEA_SIGNATURE"])) {
+	$expected_hex = hash_hmac("sha256", $payload_raw, $git_data["WEBHOOK_SECRET"]);
+	$header_sig = $_SERVER["HTTP_X_FORGEJO_SIGNATURE"] ?? $_SERVER["HTTP_X_GITEA_SIGNATURE"];
+	if (hash_equals($expected_hex, $header_sig)) {
 		$raw_secret_valid = true;
 	}
 } elseif (!empty($_SERVER["HTTP_X_GITLAB_TOKEN"])) {

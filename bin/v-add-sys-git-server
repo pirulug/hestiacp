@@ -1,0 +1,264 @@
+#!/bin/bash
+# info: add and initialize self-hosted Forgejo Git server backed by MariaDB
+# options: [PORT] [ROOT_URL] [VERSION]
+#
+# example: v-add-sys-git-server
+# example: v-add-sys-git-server 3000 "https://hcp.piruhost.xyz:1897/git/" "latest"
+#
+# This function installs and configures Forgejo as a lightweight self-hosted Git server using MariaDB.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+port="${1:-3000}"
+root_url="$2"
+version="${3:-latest}"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_hestia_demo_mode
+is_int_format_valid "$port" "port"
+
+if [ "$GIT_SERVER" = "forgejo" ] && [ -f "/etc/forgejo/app.ini" ]; then
+	check_result "$E_EXISTS" "Forgejo Git server is already configured"
+fi
+
+# Detect architecture
+arch_raw=$(uname -m)
+case "$arch_raw" in
+	x86_64|amd64)
+		arch="amd64"
+		;;
+	aarch64|arm64)
+		arch="arm64"
+		;;
+	*)
+		check_result "$E_INVALID" "Unsupported CPU architecture: $arch_raw"
+		;;
+esac
+
+# Resolve default ROOT_URL on standard HTTPS port 443 (like phpMyAdmin: https://hostname/git/)
+fqdn=$(hostname -f 2>/dev/null || hostname)
+if [ -z "$root_url" ]; then
+	root_url="https://${fqdn}/git/"
+fi
+case "$root_url" in
+	*/) ;;
+	*) root_url="${root_url}/" ;;
+esac
+
+# Resolve latest Forgejo release if requested
+if [ "$version" = "latest" ]; then
+	resolved_ver=$(curl -fsSL --max-time 10 "https://codeberg.org/api/v1/repos/forgejo/forgejo/releases/latest" 2>/dev/null | grep -oE '"tag_name"\s*:\s*"v?[0-9]+\.[0-9]+\.[0-9]+"' | head -n1 | sed -E 's/.*"v?([0-9]+\.[0-9]+\.[0-9]+)".*/\1/')
+	if [ -n "$resolved_ver" ]; then
+		version="$resolved_ver"
+	else
+		version="9.0.3"
+	fi
+fi
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+# Ensure git and curl are installed
+if ! command -v git > /dev/null 2>&1 || ! command -v curl > /dev/null 2>&1; then
+	if [ -e "/etc/debian_version" ]; then
+		export DEBIAN_FRONTEND=noninteractive
+		apt-get update -qq > /dev/null 2>&1
+		apt-get install -y -qq git curl > /dev/null 2>&1
+	fi
+fi
+
+if ! command -v mysql > /dev/null 2>&1; then
+	check_result "$E_NOTEXIST" "MariaDB client (mysql) is not installed on this server"
+fi
+
+# Download Forgejo binary if not already present
+forgejo_bin="/usr/local/bin/forgejo"
+if [ ! -x "$forgejo_bin" ]; then
+	download_url="https://codeberg.org/forgejo/forgejo/releases/download/v${version}/forgejo-${version}-linux-${arch}"
+	curl -fsSL --max-time 180 -o "${forgejo_bin}.tmp" "$download_url"
+	if [ $? -ne 0 ] || [ ! -s "${forgejo_bin}.tmp" ]; then
+		rm -f "${forgejo_bin}.tmp"
+		check_result "$E_CONNECT" "Failed to download Forgejo v${version} from $download_url"
+	fi
+	mv "${forgejo_bin}.tmp" "$forgejo_bin"
+	chmod 755 "$forgejo_bin"
+fi
+
+# Create dedicated system user
+if ! id -u forgejo > /dev/null 2>&1; then
+	useradd --system --shell /bin/bash --comment "Forgejo Git Server" --home-dir /var/lib/forgejo --create-home forgejo
+fi
+
+mkdir -p /etc/forgejo /var/lib/forgejo/custom /var/lib/forgejo/data /var/lib/forgejo/log /var/lib/forgejo/repositories
+chown -R forgejo:forgejo /var/lib/forgejo
+chmod 750 /var/lib/forgejo
+
+# Generate secrets and MariaDB credentials
+secret_key=$("$forgejo_bin" generate secret SECRET_KEY 2>/dev/null || openssl rand -hex 32)
+internal_token=$("$forgejo_bin" generate secret INTERNAL_TOKEN 2>/dev/null || openssl rand -hex 48)
+jwt_secret=$("$forgejo_bin" generate secret JWT_SECRET 2>/dev/null || openssl rand -hex 32)
+lfs_jwt_secret=$("$forgejo_bin" generate secret LFS_JWT_SECRET 2>/dev/null || openssl rand -hex 32)
+db_name="forgejo"
+db_user="forgejo"
+db_pass=$(openssl rand -hex 24)
+
+# Provision MariaDB database and user
+mysql_admin_cmd="mysql"
+if [ -f "$HESTIA/conf/mysql.localhost.conf" ] && ! mysql -e "SELECT 1" > /dev/null 2>&1; then
+	mysql_admin_cmd="mysql --defaults-file=$HESTIA/conf/mysql.localhost.conf"
+fi
+
+$mysql_admin_cmd <<SQL > /dev/null 2>&1
+CREATE DATABASE IF NOT EXISTS \`${db_name}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS '${db_user}'@'127.0.0.1' IDENTIFIED BY '${db_pass}';
+CREATE USER IF NOT EXISTS '${db_user}'@'localhost' IDENTIFIED BY '${db_pass}';
+ALTER USER '${db_user}'@'127.0.0.1' IDENTIFIED BY '${db_pass}';
+ALTER USER '${db_user}'@'localhost' IDENTIFIED BY '${db_pass}';
+GRANT ALL PRIVILEGES ON \`${db_name}\`.* TO '${db_user}'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON \`${db_name}\`.* TO '${db_user}'@'localhost';
+FLUSH PRIVILEGES;
+SQL
+check_result $? "Failed to create MariaDB database and user for Forgejo"
+
+# Write /etc/forgejo/app.ini
+cat <<EOF > /etc/forgejo/app.ini
+APP_NAME = HestiaCP Git
+RUN_USER = forgejo
+RUN_MODE = prod
+WORK_PATH = /var/lib/forgejo
+
+[database]
+DB_TYPE = mysql
+HOST = 127.0.0.1:3306
+NAME = ${db_name}
+USER = ${db_user}
+PASSWD = ${db_pass}
+CHARSET = utf8mb4
+
+[repository]
+ROOT = /var/lib/forgejo/repositories
+
+[server]
+PROTOCOL = http
+HTTP_ADDR = 127.0.0.1
+HTTP_PORT = ${port}
+ROOT_URL = ${root_url}
+DISABLE_SSH = false
+START_SSH_SERVER = true
+SSH_PORT = 2222
+SSH_LISTEN_PORT = 2222
+LFS_START_SERVER = true
+LFS_JWT_SECRET = ${lfs_jwt_secret}
+
+[security]
+INSTALL_LOCK = true
+SECRET_KEY = ${secret_key}
+INTERNAL_TOKEN = ${internal_token}
+
+[oauth2]
+JWT_SECRET = ${jwt_secret}
+
+[service]
+DISABLE_REGISTRATION = true
+REQUIRE_SIGNIN_VIEW = false
+ENABLE_NOTIFY_MAIL = false
+
+[webhook]
+ALLOWED_HOST_LIST = *
+
+[log]
+MODE = file
+LEVEL = warn
+ROOT_PATH = /var/lib/forgejo/log
+EOF
+
+chown root:forgejo /etc/forgejo /etc/forgejo/app.ini
+chmod 770 /etc/forgejo
+chmod 660 /etc/forgejo/app.ini
+
+# Create systemd unit
+cat <<EOF > /etc/systemd/system/forgejo.service
+[Unit]
+Description=Forgejo (Self-Hosted Git Server)
+After=syslog.target network.target mariadb.service
+
+[Service]
+RestartSec=2s
+Type=simple
+User=forgejo
+Group=forgejo
+WorkingDirectory=/var/lib/forgejo
+ExecStart=/usr/local/bin/forgejo web --config /etc/forgejo/app.ini
+Restart=always
+Environment=USER=forgejo HOME=/var/lib/forgejo GITEA_WORK_DIR=/var/lib/forgejo
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now forgejo > /dev/null 2>&1
+check_result $? "Failed to start forgejo systemd service"
+
+# Register in hestia.conf
+"$BIN/v-change-sys-config-value" "GIT_SERVER" "forgejo"
+"$BIN/v-change-sys-config-value" "GIT_SERVER_PORT" "$port"
+"$BIN/v-change-sys-config-value" "GIT_SERVER_URL" "$root_url"
+
+# Configure /git/ Nginx reverse proxy on the server hostname vhost (port 80/443, like /phpmyadmin/)
+host_owner=$("$BIN/v-search-domain-owner" "$fqdn" web 2>/dev/null | head -n1)
+if [ -z "$host_owner" ]; then
+	host_owner="admin"
+fi
+host_conf_dir="$HOMEDIR/$host_owner/conf/web/$fqdn"
+if [ -d "$host_conf_dir" ]; then
+	cat <<NGINX > "$host_conf_dir/nginx.conf_git"
+location = /git {
+	return 301 /git/;
+}
+
+location ^~ /git/ {
+	client_max_body_size 512M;
+	proxy_pass http://127.0.0.1:${port}/;
+	proxy_http_version 1.1;
+	proxy_set_header Host \$http_host;
+	proxy_set_header X-Real-IP \$remote_addr;
+	proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+	proxy_set_header X-Forwarded-Proto \$scheme;
+	proxy_set_header Upgrade \$http_upgrade;
+	proxy_set_header Connection "Upgrade";
+	proxy_read_timeout 300s;
+}
+NGINX
+	cp -f "$host_conf_dir/nginx.conf_git" "$host_conf_dir/nginx.ssl.conf_git"
+	if nginx -t > /dev/null 2>&1; then
+		systemctl reload nginx > /dev/null 2>&1 || true
+	fi
+fi
+
+if systemctl is-active --quiet hestia; then
+	systemctl reload hestia > /dev/null 2>&1 || true
+fi
+
+#----------------------------------------------------------#
+#                       Hestia                             #
+#----------------------------------------------------------#
+
+"$BIN/v-log-action" "system" "Info" "System" "Installed Forgejo Git server (Port: $port, URL: $root_url)."
+log_event "$OK" "$ARGUMENTS"
+
+exit

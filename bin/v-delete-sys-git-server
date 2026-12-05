@@ -1,0 +1,83 @@
+#!/bin/bash
+# info: delete and disable self-hosted Forgejo Git server
+# options: [PURGE_DATA]
+#
+# example: v-delete-sys-git-server
+# example: v-delete-sys-git-server yes
+#
+# This function stops and disables Forgejo Git server. Pass "yes" to purge repositories and MariaDB database.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+purge_data="${1:-no}"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_hestia_demo_mode
+
+if [ "$GIT_SERVER" != "forgejo" ]; then
+	check_result "$E_NOTEXIST" "Forgejo Git server is not enabled"
+fi
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+systemctl stop forgejo > /dev/null 2>&1 || true
+systemctl disable forgejo > /dev/null 2>&1 || true
+rm -f /etc/systemd/system/forgejo.service
+systemctl daemon-reload > /dev/null 2>&1 || true
+
+"$BIN/v-delete-sys-config-value" "GIT_SERVER"
+"$BIN/v-delete-sys-config-value" "GIT_SERVER_PORT"
+"$BIN/v-delete-sys-config-value" "GIT_SERVER_URL"
+"$BIN/v-delete-sys-config-value" "GIT_SERVER_DOMAIN"
+"$BIN/v-delete-sys-config-value" "GIT_SERVER_SSL"
+
+# Remove /git/ proxy snippet from hostname vhost
+fqdn=$(hostname -f 2>/dev/null || hostname)
+host_owner=$("$BIN/v-search-domain-owner" "$fqdn" web 2>/dev/null | head -n1)
+[ -z "$host_owner" ] && host_owner="admin"
+if [ -d "$HOMEDIR/$host_owner/conf/web/$fqdn" ]; then
+	rm -f "$HOMEDIR/$host_owner/conf/web/$fqdn/nginx.conf_git" "$HOMEDIR/$host_owner/conf/web/$fqdn/nginx.ssl.conf_git"
+	if nginx -t > /dev/null 2>&1; then
+		systemctl reload nginx > /dev/null 2>&1 || true
+	fi
+fi
+
+if [ "$purge_data" = "yes" ]; then
+	rm -rf /var/lib/forgejo /etc/forgejo /var/log/forgejo /usr/local/bin/forgejo
+	if command -v mysql > /dev/null 2>&1; then
+		mysql_admin_cmd="mysql"
+		if [ -f "$HESTIA/conf/mysql.localhost.conf" ] && ! mysql -e "SELECT 1" > /dev/null 2>&1; then
+			mysql_admin_cmd="mysql --defaults-file=$HESTIA/conf/mysql.localhost.conf"
+		fi
+		$mysql_admin_cmd <<SQL > /dev/null 2>&1 || true
+DROP DATABASE IF EXISTS \`forgejo\`;
+DROP USER IF EXISTS 'forgejo'@'127.0.0.1';
+DROP USER IF EXISTS 'forgejo'@'localhost';
+FLUSH PRIVILEGES;
+SQL
+	fi
+fi
+
+#----------------------------------------------------------#
+#                       Hestia                             #
+#----------------------------------------------------------#
+
+"$BIN/v-log-action" "system" "Info" "System" "Removed Forgejo Git server configuration (purge_data=$purge_data)."
+log_event "$OK" "$ARGUMENTS"
+
+exit
