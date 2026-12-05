@@ -1,0 +1,97 @@
+#!/bin/bash
+# info: delete a user account and their repositories from self-hosted Gogs Git server
+# options: USERNAME
+#
+# example: v-delete-git-server-user dev1
+#
+# This function removes a Gogs user from MariaDB and deletes their repository directory.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+raw_user="$1"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+gogs_ini="/opt/gogs/custom/conf/app.ini"
+
+read_gogs_db_ini() {
+	local key="$1"
+	awk -v k="$key" '
+		/^\[database\]/ { in_db=1; next }
+		/^\[/ { in_db=0 }
+		in_db && $0 ~ "^[[:space:]]*" k "[[:space:]]*=" {
+			sub("^[^=]*=[[:space:]]*", "")
+			gsub(/[[:space:]]+$/, "")
+			print
+			exit
+		}
+	' "$gogs_ini" 2>/dev/null
+}
+
+run_gogs_mysql() {
+	local query="$1"
+	local host_port db_host db_port db_name db_user db_pass
+	host_port=$(read_gogs_db_ini "HOST")
+	db_host="${host_port%%:*}"
+	db_port="${host_port##*:}"
+	[ -z "$db_host" ] && db_host="127.0.0.1"
+	if [ "$db_port" = "$db_host" ] || [ -z "$db_port" ]; then
+		db_port="3306"
+	fi
+	db_name=$(read_gogs_db_ini "NAME")
+	db_user=$(read_gogs_db_ini "USER")
+	db_pass=$(read_gogs_db_ini "PASSWORD")
+	[ -z "$db_name" ] && db_name="gogs"
+	[ -z "$db_user" ] && db_user="gogs"
+
+	MYSQL_PWD="$db_pass" mysql -h "$db_host" -P "$db_port" -u "$db_user" --batch --skip-column-names "$db_name" -e "$query" 2>/dev/null
+}
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args "1" "$#" "USERNAME"
+check_hestia_demo_mode
+
+if [ "$GIT_SERVER" != "gogs" ] || [ ! -f "$gogs_ini" ]; then
+	check_result "$E_NOTEXIST" "Gogs Git server is not configured"
+fi
+
+username=$(echo "$raw_user" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9._-')
+if [ -z "$username" ]; then
+	check_result "$E_INVALID" "Invalid Gogs username"
+fi
+
+uid=$(run_gogs_mysql "SELECT id FROM \`user\` WHERE lower_name='${username}' AND type=0 LIMIT 1;")
+if [ -z "$uid" ] || ! [[ "$uid" =~ ^[0-9]+$ ]]; then
+	check_result "$E_NOTEXIST" "Gogs user $username does not exist"
+fi
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+run_gogs_mysql "DELETE FROM access_token WHERE uid=${uid}; DELETE FROM public_key WHERE owner_id=${uid}; DELETE FROM collaboration WHERE user_id=${uid}; DELETE FROM star WHERE uid=${uid}; DELETE FROM watch WHERE user_id=${uid}; DELETE FROM repository WHERE owner_id=${uid}; DELETE FROM \`user\` WHERE id=${uid};"
+check_result $? "Failed to delete Gogs user $username from database"
+
+if [ -n "$username" ] && [ -d "/var/lib/gogs/repositories/${username}" ]; then
+	rm -rf "/var/lib/gogs/repositories/${username}"
+fi
+
+#----------------------------------------------------------#
+#                       Hestia                             #
+#----------------------------------------------------------#
+
+"$BIN/v-log-action" "system" "Info" "System" "Deleted Gogs user ($username)."
+log_event "$OK" "$ARGUMENTS"
+
+exit

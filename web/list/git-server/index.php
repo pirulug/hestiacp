@@ -13,7 +13,7 @@ if ($_SESSION["userContext"] !== "admin" || !empty($_SESSION["look"])) {
 	exit();
 }
 
-// Handle POST actions (install, set_subdomain, create_admin)
+// Handle POST actions (install, set_subdomain, add_user)
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 	verify_csrf($_POST);
 	$post_action = $_POST["action"] ?? "";
@@ -69,7 +69,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 		unset($output);
 		if (empty($_SESSION["error_msg"])) {
 			if ($v_subdomain === "none" || $v_subdomain === "panel") {
-				$_SESSION["ok_msg"] = _("Gogs volvió a la subruta /git/ del panel.");
+				$_SESSION["ok_msg"] = _("Gogs volvió a la subruta /git/ del servidor.");
 			} else {
 				$_SESSION["ok_msg"] = sprintf(_("Subdominio %s configurado correctamente para Gogs."), htmlspecialchars($v_subdomain));
 			}
@@ -78,37 +78,46 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 		exit();
 	}
 
-	if ($post_action === "create_admin") {
-		$gh_user = trim($_POST["admin_username"] ?? "admin");
-		$gh_email = trim($_POST["admin_email"] ?? "");
-		$gh_pass = $_POST["admin_password"] ?? "";
+	if ($post_action === "add_user") {
+		$g_user = trim($_POST["git_username"] ?? "");
+		$g_email = trim($_POST["git_email"] ?? "");
+		$g_pass = $_POST["git_password"] ?? "";
+		$g_admin = !empty($_POST["git_is_admin"]) ? "yes" : "no";
+		$g_max = trim($_POST["git_max_repos"] ?? "-1");
+		if ($g_max === "") {
+			$g_max = "-1";
+		}
 
-		$tmp_pass = tempnam("/tmp", "hst_fj_pw_");
-		file_put_contents($tmp_pass, $gh_pass);
+		$tmp_pass = tempnam("/tmp", "hst_gogs_pw_");
+		file_put_contents($tmp_pass, $g_pass);
 		chmod($tmp_pass, 0600);
 
 		$cmd =
 			HESTIA_CMD .
-			"v-change-sys-git-server admin_user " .
-			quoteshellarg($gh_user) .
+			"v-add-git-server-user " .
+			quoteshellarg($g_user) .
 			" " .
-			quoteshellarg($gh_email) .
+			quoteshellarg($g_email) .
 			" " .
-			quoteshellarg($tmp_pass);
+			quoteshellarg($tmp_pass) .
+			" " .
+			quoteshellarg($g_admin) .
+			" " .
+			quoteshellarg($g_max);
 		exec($cmd, $output, $return_var);
 		@unlink($tmp_pass);
 		check_return_code($return_var, $output);
 		unset($output);
 
 		if (empty($_SESSION["error_msg"])) {
-			$_SESSION["ok_msg"] = sprintf(_("Cuenta administradora '%s' creada en Gogs."), htmlspecialchars($gh_user));
+			$_SESSION["ok_msg"] = sprintf(_("Usuario '%s' creado correctamente en Gogs."), htmlspecialchars($g_user));
 		}
 		header("Location: /list/git-server/");
 		exit();
 	}
 }
 
-// Handle GET actions (start, stop, restart, delete)
+// Handle GET actions (service controls and user suspend/unsuspend/delete)
 $action = $_GET["action"] ?? "";
 if (in_array($action, ["start", "stop", "restart", "delete"], true)) {
 	verify_csrf($_GET);
@@ -133,11 +142,52 @@ if (in_array($action, ["start", "stop", "restart", "delete"], true)) {
 	exit();
 }
 
-// Fetch Forgejo server details
+if (in_array($action, ["suspend_user", "unsuspend_user", "delete_user"], true) && !empty($_GET["git_user"])) {
+	verify_csrf($_GET);
+	$target_git_user = trim($_GET["git_user"]);
+	if ($action === "delete_user") {
+		exec(HESTIA_CMD . "v-delete-git-server-user " . quoteshellarg($target_git_user), $output, $return_var);
+		check_return_code($return_var, $output);
+		unset($output);
+		if (empty($_SESSION["error_msg"])) {
+			$_SESSION["ok_msg"] = sprintf(_("Usuario '%s' eliminado de Gogs."), htmlspecialchars($target_git_user));
+		}
+	} else {
+		$sub_act = $action === "suspend_user" ? "suspend" : "unsuspend";
+		exec(
+			HESTIA_CMD . "v-change-git-server-user " . quoteshellarg($target_git_user) . " " . quoteshellarg($sub_act),
+			$output,
+			$return_var,
+		);
+		check_return_code($return_var, $output);
+		unset($output);
+		if (empty($_SESSION["error_msg"])) {
+			$_SESSION["ok_msg"] =
+				$sub_act === "suspend"
+					? sprintf(_("Usuario '%s' puesto en pausa en Gogs."), htmlspecialchars($target_git_user))
+					: sprintf(_("Usuario '%s' reactivado en Gogs."), htmlspecialchars($target_git_user));
+		}
+	}
+	header("Location: /list/git-server/");
+	exit();
+}
+
+// Fetch Gogs server details
 exec(HESTIA_CMD . "v-list-sys-git-server json", $output_server, $return_var_server);
 $server = json_decode(implode("", $output_server), true);
 $git_server = !empty($server["server"]) ? $server["server"] : null;
 unset($output_server);
+
+// Fetch Gogs users list
+$git_users = [];
+if (!empty($git_server)) {
+	exec(HESTIA_CMD . "v-list-git-server-users json", $output_users, $return_var_users);
+	$decoded_users = json_decode(implode("", $output_users), true);
+	if (is_array($decoded_users)) {
+		$git_users = $decoded_users;
+	}
+	unset($output_users);
+}
 
 // Render page
 render_page($user, $TAB, "list_git_server");

@@ -1,0 +1,112 @@
+#!/bin/bash
+# info: suspend, unsuspend, or change repository limit for a Gogs user
+# options: USERNAME ACTION [VALUE]
+#
+# example: v-change-git-server-user dev1 suspend
+# example: v-change-git-server-user dev1 unsuspend
+# example: v-change-git-server-user dev1 limit 10
+#
+# This function updates a Gogs user's active status or repository limit in MariaDB.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+raw_user="$1"
+action="$2"
+value="$3"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+gogs_ini="/opt/gogs/custom/conf/app.ini"
+
+read_gogs_db_ini() {
+	local key="$1"
+	awk -v k="$key" '
+		/^\[database\]/ { in_db=1; next }
+		/^\[/ { in_db=0 }
+		in_db && $0 ~ "^[[:space:]]*" k "[[:space:]]*=" {
+			sub("^[^=]*=[[:space:]]*", "")
+			gsub(/[[:space:]]+$/, "")
+			print
+			exit
+		}
+	' "$gogs_ini" 2>/dev/null
+}
+
+run_gogs_mysql() {
+	local query="$1"
+	local host_port db_host db_port db_name db_user db_pass
+	host_port=$(read_gogs_db_ini "HOST")
+	db_host="${host_port%%:*}"
+	db_port="${host_port##*:}"
+	[ -z "$db_host" ] && db_host="127.0.0.1"
+	if [ "$db_port" = "$db_host" ] || [ -z "$db_port" ]; then
+		db_port="3306"
+	fi
+	db_name=$(read_gogs_db_ini "NAME")
+	db_user=$(read_gogs_db_ini "USER")
+	db_pass=$(read_gogs_db_ini "PASSWORD")
+	[ -z "$db_name" ] && db_name="gogs"
+	[ -z "$db_user" ] && db_user="gogs"
+
+	MYSQL_PWD="$db_pass" mysql -h "$db_host" -P "$db_port" -u "$db_user" --batch --skip-column-names "$db_name" -e "$query" 2>/dev/null
+}
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args "2" "$#" "USERNAME ACTION [VALUE]"
+check_hestia_demo_mode
+
+if [ "$GIT_SERVER" != "gogs" ] || [ ! -f "$gogs_ini" ]; then
+	check_result "$E_NOTEXIST" "Gogs Git server is not configured"
+fi
+
+username=$(echo "$raw_user" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9._-')
+if [ -z "$username" ]; then
+	check_result "$E_INVALID" "Invalid Gogs username"
+fi
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+case "$action" in
+	suspend)
+		run_gogs_mysql "UPDATE \`user\` SET is_active=0, prohibit_login=1 WHERE lower_name='${username}';"
+		check_result $? "Failed to suspend Gogs user $username"
+		"$BIN/v-log-action" "system" "Info" "System" "Suspended Gogs user ($username)."
+		;;
+	unsuspend)
+		run_gogs_mysql "UPDATE \`user\` SET is_active=1, prohibit_login=0 WHERE lower_name='${username}';"
+		check_result $? "Failed to unsuspend Gogs user $username"
+		"$BIN/v-log-action" "system" "Info" "System" "Unsuspended Gogs user ($username)."
+		;;
+	limit)
+		if ! [[ "$value" =~ ^-?[0-9]+$ ]]; then
+			check_result "$E_INVALID" "Invalid repository limit: $value"
+		fi
+		run_gogs_mysql "UPDATE \`user\` SET max_repo_creation=${value} WHERE lower_name='${username}';"
+		check_result $? "Failed to update repository limit for Gogs user $username"
+		"$BIN/v-log-action" "system" "Info" "System" "Updated Gogs repository limit for $username to $value."
+		;;
+	*)
+		check_result "$E_INVALID" "Unsupported action: $action (allowed: suspend, unsuspend, limit)"
+		;;
+esac
+
+#----------------------------------------------------------#
+#                       Hestia                             #
+#----------------------------------------------------------#
+
+log_event "$OK" "$ARGUMENTS"
+
+exit

@@ -1,0 +1,91 @@
+#!/bin/bash
+# info: create a new user account in self-hosted Gogs Git server
+# options: USERNAME EMAIL PASSWORD_FILE [IS_ADMIN] [MAX_REPOS]
+#
+# example: v-add-git-server-user dev1 dev1@piruhost.xyz /tmp/pass no 10
+#
+# This function creates a Gogs user account and applies an optional repository limit.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+raw_user="$1"
+email="$2"
+pass_file="$3"
+is_admin="${4:-no}"
+max_repos="${5:--1}"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+gogs_ini="/opt/gogs/custom/conf/app.ini"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args "3" "$#" "USERNAME EMAIL PASSWORD_FILE [IS_ADMIN] [MAX_REPOS]"
+check_hestia_demo_mode
+
+if [ "$GIT_SERVER" != "gogs" ] || [ ! -f "$gogs_ini" ] || [ ! -x /opt/gogs/gogs ]; then
+	check_result "$E_NOTEXIST" "Gogs Git server is not configured"
+fi
+
+username=$(echo "$raw_user" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9._-')
+if [ -z "$username" ] || [ "$username" != "$(echo "$raw_user" | tr '[:upper:]' '[:lower:]')" ]; then
+	check_result "$E_INVALID" "Invalid username format (allowed: letters, numbers, dot, underscore, hyphen)"
+fi
+
+if [ -z "$email" ] || ! [[ "$email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
+	check_result "$E_INVALID" "Invalid email address"
+fi
+
+if [ ! -f "$pass_file" ]; then
+	check_result "$E_INVALID" "Missing password file"
+fi
+
+password=$(cat "$pass_file")
+if [ ${#password} -lt 6 ]; then
+	check_result "$E_INVALID" "Password must be at least 6 characters long"
+fi
+
+if ! [[ "$max_repos" =~ ^-?[0-9]+$ ]]; then
+	max_repos="-1"
+fi
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+admin_flag=""
+if [ "$is_admin" = "yes" ]; then
+	admin_flag="--admin"
+fi
+
+sudo -u gogs /opt/gogs/gogs admin create-user \
+	--config "$gogs_ini" \
+	--name "$username" \
+	--email "$email" \
+	--password "$password" \
+	$admin_flag > /dev/null 2>&1
+check_result $? "Failed to create Gogs user $username (username or email may already exist)"
+
+# Apply repository limit if specified
+if [ "$max_repos" != "-1" ]; then
+	"$BIN/v-change-git-server-user" "$username" limit "$max_repos" > /dev/null 2>&1 || true
+fi
+
+#----------------------------------------------------------#
+#                       Hestia                             #
+#----------------------------------------------------------#
+
+"$BIN/v-log-action" "system" "Info" "System" "Created Gogs Git user ($username, admin=$is_admin, max_repos=$max_repos)."
+log_event "$OK" "$ARGUMENTS"
+
+exit

@@ -59,12 +59,18 @@ case "$root_url" in
 esac
 
 # Resolve latest Gogs release if requested
+download_url=""
 if [ "$version" = "latest" ]; then
-	resolved_ver=$(curl -fsSL --max-time 10 "https://api.github.com/repos/gogs/gogs/releases/latest" 2>/dev/null | grep -oE '"tag_name"\s*:\s*"v?[0-9]+\.[0-9]+\.[0-9]+"' | head -n1 | sed -E 's/.*"v?([0-9]+\.[0-9]+\.[0-9]+)".*/\1/')
+	release_json=$(curl -fsSL --max-time 10 "https://api.github.com/repos/gogs/gogs/releases/latest" 2>/dev/null)
+	resolved_ver=$(echo "$release_json" | grep -oE '"tag_name"\s*:\s*"v?[0-9]+\.[0-9]+\.[0-9]+"' | head -n1 | sed -E 's/.*"v?([0-9]+\.[0-9]+\.[0-9]+)".*/\1/')
+	resolved_url=$(echo "$release_json" | grep -oE "\"browser_download_url\"\s*:\s*\"[^\"]*linux_${arch}\.tar\.gz\"" | head -n1 | sed -E 's/.*"browser_download_url"\s*:\s*"([^"]+)".*/\1/')
 	if [ -n "$resolved_ver" ]; then
 		version="$resolved_ver"
 	else
-		version="0.13.3"
+		version="0.14.4"
+	fi
+	if [ -n "$resolved_url" ]; then
+		download_url="$resolved_url"
 	fi
 fi
 
@@ -98,10 +104,31 @@ fi
 
 # Download and extract Gogs binary if missing
 if [ ! -x /opt/gogs/gogs ]; then
-	download_url="https://github.com/gogs/gogs/releases/download/v${version}/gogs_${version}_linux_${arch}.tar.gz"
 	tmp_tar="/tmp/gogs_${version}_${arch}.tar.gz"
-	curl -fsSL --max-time 180 -o "$tmp_tar" "$download_url"
-	if [ $? -ne 0 ] || [ ! -s "$tmp_tar" ]; then
+	downloaded="no"
+
+	if [ -n "$download_url" ]; then
+		if curl -fsSL --max-time 180 -o "$tmp_tar" "$download_url" && [ -s "$tmp_tar" ]; then
+			downloaded="yes"
+		fi
+	fi
+
+	if [ "$downloaded" != "yes" ]; then
+		download_url="https://github.com/gogs/gogs/releases/download/v${version}/gogs_v${version}_linux_${arch}.tar.gz"
+		if curl -fsSL --max-time 180 -o "$tmp_tar" "$download_url" && [ -s "$tmp_tar" ]; then
+			downloaded="yes"
+		fi
+	fi
+
+	if [ "$downloaded" != "yes" ]; then
+		alt_url="https://github.com/gogs/gogs/releases/download/v${version}/gogs_${version}_linux_${arch}.tar.gz"
+		if curl -fsSL --max-time 180 -o "$tmp_tar" "$alt_url" && [ -s "$tmp_tar" ]; then
+			download_url="$alt_url"
+			downloaded="yes"
+		fi
+	fi
+
+	if [ "$downloaded" != "yes" ]; then
 		rm -f "$tmp_tar"
 		check_result "$E_CONNECT" "Failed to download Gogs v${version} from $download_url"
 	fi

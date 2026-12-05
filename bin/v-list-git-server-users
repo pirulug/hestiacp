@@ -1,0 +1,97 @@
+#!/bin/bash
+# info: list all users in self-hosted Gogs Git server
+# options: [FORMAT]
+#
+# example: v-list-git-server-users json
+#
+# This function queries Gogs MariaDB database and outputs user accounts with status and repository counts.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+format="${1:-json}"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+gogs_ini="/opt/gogs/custom/conf/app.ini"
+
+read_gogs_db_ini() {
+	local key="$1"
+	awk -v k="$key" '
+		/^\[database\]/ { in_db=1; next }
+		/^\[/ { in_db=0 }
+		in_db && $0 ~ "^[[:space:]]*" k "[[:space:]]*=" {
+			sub("^[^=]*=[[:space:]]*", "")
+			gsub(/[[:space:]]+$/, "")
+			print
+			exit
+		}
+	' "$gogs_ini" 2>/dev/null
+}
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+if [ "$GIT_SERVER" != "gogs" ] || [ ! -f "$gogs_ini" ] || ! command -v mysql > /dev/null 2>&1; then
+	if [ "$format" = "json" ]; then
+		echo "[]"
+	fi
+	exit 0
+fi
+
+host_port=$(read_gogs_db_ini "HOST")
+db_host="${host_port%%:*}"
+db_port="${host_port##*:}"
+[ -z "$db_host" ] && db_host="127.0.0.1"
+if [ "$db_port" = "$db_host" ] || [ -z "$db_port" ]; then
+	db_port="3306"
+fi
+db_name=$(read_gogs_db_ini "NAME")
+db_user=$(read_gogs_db_ini "USER")
+db_pass=$(read_gogs_db_ini "PASSWORD")
+[ -z "$db_name" ] && db_name="gogs"
+[ -z "$db_user" ] && db_user="gogs"
+
+rows=$(MYSQL_PWD="$db_pass" mysql -h "$db_host" -P "$db_port" -u "$db_user" --batch --skip-column-names "$db_name" -e "SELECT id, name, email, is_admin, is_active, prohibit_login, num_repos, max_repo_creation FROM \`user\` WHERE type=0 ORDER BY id ASC;" 2>/dev/null || true)
+
+if [ "$format" != "json" ]; then
+	echo "$rows"
+	exit 0
+fi
+
+php_bin="/usr/local/hestia/php/bin/php"
+if [ ! -x "$php_bin" ]; then
+	php_bin=$(command -v php || echo "/usr/bin/php")
+fi
+
+"$php_bin" -r '
+$raw = trim((string) ($argv[1] ?? ""));
+$out = [];
+if ($raw !== "") {
+	foreach (explode("\n", $raw) as $line) {
+		$cols = explode("\t", $line);
+		if (count($cols) < 8) continue;
+		$is_active = ((int) $cols[4]) === 1 && ((int) $cols[5]) === 0;
+		$out[] = [
+			"ID" => (int) $cols[0],
+			"USERNAME" => $cols[1],
+			"EMAIL" => $cols[2],
+			"IS_ADMIN" => ((int) $cols[3]) === 1 ? "yes" : "no",
+			"SUSPENDED" => $is_active ? "no" : "yes",
+			"REPOS" => (int) $cols[6],
+			"MAX_REPOS" => (int) $cols[7],
+		];
+	}
+}
+echo json_encode($out, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+' "$rows"
+
+exit 0
