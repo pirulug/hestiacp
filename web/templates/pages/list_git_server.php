@@ -14,7 +14,7 @@ $default_root_url = $default_scheme . "://" . $default_hostname . "/git/";
 			<?php if (!empty($git_server)): ?>
 				<?php if (!empty($git_server["ROOT_URL"])): ?>
 					<a href="<?= tohtml($git_server["ROOT_URL"]) ?>" target="_blank" rel="noopener noreferrer" class="button button-secondary">
-						<i class="bi bi-box-arrow-up-right icon-lightblue"></i><?= tohtml(_("Abrir Forgejo")) ?>
+						<i class="bi bi-box-arrow-up-right icon-lightblue"></i><?= tohtml(_("Abrir Gogs")) ?>
 					</a>
 				<?php endif; ?>
 				<?php if (($git_server["STATUS"] ?? "") === "running"): ?>
@@ -29,7 +29,7 @@ $default_root_url = $default_scheme . "://" . $default_hostname . "/git/";
 						<i class="bi bi-play-circle icon-green"></i><?= tohtml(_("Iniciar")) ?>
 					</a>
 				<?php endif; ?>
-				<a href="/list/git-server/?action=delete&token=<?= $_SESSION["token"] ?>" class="button button-secondary" onclick="return confirm('<?= tohtml(_("¿Detener y desactivar Forgejo? Los repositorios en /var/lib/forgejo y la base de datos se conservarán.")) ?>');">
+				<a href="/list/git-server/?action=delete&token=<?= $_SESSION["token"] ?>" class="button button-secondary" onclick="return confirm('<?= tohtml(_("¿Detener y desactivar Gogs? Los repositorios en /var/lib/gogs y la base de datos se conservarán.")) ?>');">
 					<i class="bi bi-trash icon-red"></i><?= tohtml(_("Desinstalar")) ?>
 				</a>
 			<?php endif; ?>
@@ -48,7 +48,7 @@ $default_root_url = $default_scheme . "://" . $default_hostname . "/git/";
 				<i class="bi bi-git"></i>
 			</div>
 			<div class="server-summary-content" style="min-width: 0;">
-				<h1 class="server-summary-title"><?= tohtml(_("Servidor Git Autohosteado (Forgejo)")) ?></h1>
+				<h1 class="server-summary-title"><?= tohtml(_("Servidor Git Autohosteado (Gogs)")) ?></h1>
 				<ul class="server-summary-list" style="flex-wrap: wrap; gap: 12px 20px; justify-content: flex-start;">
 					<li class="server-summary-item" style="min-width: 110px; flex: 1 1 120px;">
 						<span class="server-summary-list-label"><?= tohtml(_("Estado")) ?></span>
@@ -102,7 +102,7 @@ $default_root_url = $default_scheme . "://" . $default_hostname . "/git/";
 						<input type="hidden" name="token" value="<?= $_SESSION["token"] ?>">
 						<input type="hidden" name="action" value="set_subdomain">
 						<h2 class="u-mb10" style="margin-top: 0;"><i class="bi bi-globe icon-blue u-mr10"></i><?= tohtml(_("Subdominio dedicado (Proxy Nginx + SSL)")) ?></h2>
-						<p class="u-mb15" style="font-size: 13px;"><?= tohtml(_("Asigna un subdominio propio (ej. git.tudominio.com) igual que Webmail. HestiaCP configurará automáticamente el proxy Nginx, el certificado SSL de Let's Encrypt y la URL pública de Forgejo.")) ?></p>
+						<p class="u-mb15" style="font-size: 13px;"><?= tohtml(_("Asigna un subdominio propio (ej. git.tudominio.com) igual que Webmail. HestiaCP configurará automáticamente el proxy Nginx, el certificado SSL de Let's Encrypt y la URL pública de Gogs.")) ?></p>
 						<div class="u-mb15">
 							<label for="v_subdomain" class="form-label"><?= tohtml(_("Subdominio")) ?></label>
 							<input type="text" class="form-control" name="subdomain" id="v_subdomain" placeholder="git.piruhost.xyz" value="<?= tohtml($git_server["DOMAIN"] ?? "") ?>" required>
@@ -133,8 +133,8 @@ $default_root_url = $default_scheme . "://" . $default_hostname . "/git/";
 					<form method="post" action="/list/git-server/">
 						<input type="hidden" name="token" value="<?= $_SESSION["token"] ?>">
 						<input type="hidden" name="action" value="create_admin">
-						<h2 class="u-mb10" style="margin-top: 0;"><i class="bi bi-person-gear icon-orange u-mr10"></i><?= tohtml(_("Cuenta Administradora de Forgejo")) ?></h2>
-						<p class="u-mb15" style="font-size: 13px;"><?= tohtml(_("Crea el usuario administrador inicial para iniciar sesión en Forgejo (o actualiza su contraseña si ya existe). El registro público está desactivado por seguridad.")) ?></p>
+						<h2 class="u-mb10" style="margin-top: 0;"><i class="bi bi-person-gear icon-orange u-mr10"></i><?= tohtml(_("Cuenta Administradora de Gogs")) ?></h2>
+						<p class="u-mb15" style="font-size: 13px;"><?= tohtml(_("Crea el usuario administrador inicial para iniciar sesión en Gogs. El registro público está desactivado por seguridad.")) ?></p>
 						<div class="u-mb15">
 							<label for="v_admin_user" class="form-label"><?= tohtml(_("Usuario")) ?></label>
 							<input type="text" class="form-control" name="admin_username" id="v_admin_user" value="admin" required>
@@ -160,8 +160,8 @@ $default_root_url = $default_scheme . "://" . $default_hostname . "/git/";
 				<form method="post" action="/list/git-server/">
 					<input type="hidden" name="token" value="<?= $_SESSION["token"] ?>">
 					<input type="hidden" name="action" value="install">
-					<h1 class="u-mb10" style="margin-top: 0;"><i class="bi bi-git icon-git u-mr10"></i><?= tohtml(_("Instalar Servidor Git Autohosteado (Forgejo)")) ?></h1>
-					<p class="u-mb20"><?= tohtml(_("Despliega una alternativa ligera a GitHub respaldada por MariaDB (~60-120 MB RAM), con repositorios privados, Pull Requests, Issues y webhooks nativos de HestiaCP.")) ?></p>
+					<h1 class="u-mb10" style="margin-top: 0;"><i class="bi bi-git icon-git u-mr10"></i><?= tohtml(_("Instalar Servidor Git Autohosteado (Gogs)")) ?></h1>
+					<p class="u-mb20"><?= tohtml(_("Despliega Gogs, el servidor Git más ligero en Go (~20-40 MB RAM), respaldado por MariaDB, con repositorios privados, Pull Requests, Issues y webhooks nativos de HestiaCP.")) ?></p>
 					<div class="u-mb15">
 						<label for="v_port" class="form-label"><?= tohtml(_("Puerto HTTP interno (127.0.0.1)")) ?></label>
 						<input type="number" class="form-control" name="port" id="v_port" value="3000" min="1024" max="65535" required>
@@ -181,7 +181,7 @@ $default_root_url = $default_scheme . "://" . $default_hostname . "/git/";
 						<input type="url" class="form-control" name="root_url" id="v_root_url" value="<?= tohtml($default_root_url) ?>" required>
 					</div>
 					<button type="submit" class="button">
-						<i class="bi bi-download icon-green"></i><?= tohtml(_("Instalar Forgejo")) ?>
+						<i class="bi bi-download icon-green"></i><?= tohtml(_("Instalar Gogs")) ?>
 					</button>
 				</form>
 			</div>

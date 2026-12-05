@@ -1,28 +1,21 @@
 #=========================================================================#
-# Forgejo Git Server SSL Template (Nginx Proxy)                           #
+# Gogs Git Server Template (Nginx Proxy)                                  #
 # DO NOT MODIFY THIS FILE! CHANGES WILL BE LOST WHEN REBUILDING DOMAINS   #
 #=========================================================================#
 
 server {
-	listen      %ip%:%proxy_ssl_port% ssl;
+	listen      %ip%:%proxy_port%;
 	server_name %domain_idn% %alias_idn%;
-	root        %sdocroot%;
+	root        %docroot%;
 	access_log  /var/log/nginx/domains/%domain%.log combined;
 	access_log  /var/log/nginx/domains/%domain%.bytes bytes;
 	error_log   /var/log/nginx/domains/%domain%.error.log error;
 
-	ssl_certificate     %ssl_pem%;
-	ssl_certificate_key %ssl_key%;
-
-	# TLS 1.3 0-RTT anti-replay
-	if ($anti_replay = 307) { return 307 https://$host$request_uri; }
-	if ($anti_replay = 425) { return 425; }
-
-	include %home%/%user%/conf/web/%domain%/nginx.hsts.conf*;
+	include %home%/%user%/conf/web/%domain%/nginx.forcessl.conf*;
 
 	location ^~ /.well-known/acme-challenge/ {
 		default_type "text/plain";
-		root %sdocroot%;
+		root %docroot%;
 	}
 
 	location / {
@@ -33,10 +26,8 @@ server {
 		proxy_set_header X-Real-IP $remote_addr;
 		proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 		proxy_set_header X-Forwarded-Proto $scheme;
-		proxy_set_header Upgrade $http_upgrade;
-		proxy_set_header Connection "Upgrade";
 		proxy_read_timeout 300s;
 	}
 
-	include %home%/%user%/conf/web/%domain%/nginx.ssl.conf_*;
+	include %home%/%user%/conf/web/%domain%/nginx.conf_*;
 }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# info: control or update self-hosted Forgejo Git server
+# info: control or update self-hosted Gogs Git server
 # options: ACTION [ARG1] [ARG2] [ARG3]
 #
 # example: v-change-sys-git-server restart
@@ -7,7 +7,7 @@
 # example: v-change-sys-git-server subdomain none
 # example: v-change-sys-git-server admin_user admin admin@piruhost.xyz /tmp/pass_file
 #
-# This function starts, stops, restarts, updates ROOT_URL, configures a subdomain with SSL, or creates an admin user in Forgejo.
+# This function starts, stops, restarts, updates EXTERNAL_URL, configures a subdomain with SSL, or creates an admin user in Gogs.
 
 #----------------------------------------------------------#
 #                Variables & Functions                     #
@@ -26,6 +26,8 @@ source "$HESTIA/func/main.sh"
 # load config file
 source_conf "$HESTIA/conf/hestia.conf"
 
+gogs_ini="/opt/gogs/custom/conf/app.ini"
+
 #----------------------------------------------------------#
 #                    Verifications                         #
 #----------------------------------------------------------#
@@ -33,18 +35,22 @@ source_conf "$HESTIA/conf/hestia.conf"
 check_args "1" "$#" "ACTION [ARG1] [ARG2] [ARG3]"
 check_hestia_demo_mode
 
-if [ "$GIT_SERVER" != "forgejo" ] || [ ! -f "/etc/forgejo/app.ini" ]; then
-	check_result "$E_NOTEXIST" "Forgejo Git server is not configured"
+if [ "$GIT_SERVER" != "gogs" ] || [ ! -f "$gogs_ini" ]; then
+	check_result "$E_NOTEXIST" "Gogs Git server is not configured"
 fi
 
-update_forgejo_root_url() {
+update_gogs_external_url() {
 	local target_url="$1"
+	local target_domain="$2"
 	local escaped_url
 	escaped_url=$(printf "%s\n" "$target_url" | sed 's/[&/\]/\\&/g')
-	if grep -qE '^\s*ROOT_URL\s*=' /etc/forgejo/app.ini; then
-		sed -i "s|^\s*ROOT_URL\s*=.*|ROOT_URL = ${escaped_url}|" /etc/forgejo/app.ini
+	if grep -qE '^\s*EXTERNAL_URL\s*=' "$gogs_ini"; then
+		sed -i "s|^\s*EXTERNAL_URL\s*=.*|EXTERNAL_URL     = ${escaped_url}|" "$gogs_ini"
 	else
-		sed -i "/^\[server\]/a ROOT_URL = ${escaped_url}" /etc/forgejo/app.ini
+		sed -i "/^\[server\]/a EXTERNAL_URL     = ${escaped_url}" "$gogs_ini"
+	fi
+	if [ -n "$target_domain" ] && grep -qE '^\s*DOMAIN\s*=' "$gogs_ini"; then
+		sed -i "s|^\s*DOMAIN\s*=.*|DOMAIN           = ${target_domain}|" "$gogs_ini"
 	fi
 }
 
@@ -54,86 +60,73 @@ update_forgejo_root_url() {
 
 case "$action" in
 	start)
-		chown root:forgejo /etc/forgejo /etc/forgejo/app.ini 2>/dev/null || true
-		chmod 770 /etc/forgejo 2>/dev/null || true
-		chmod 660 /etc/forgejo/app.ini 2>/dev/null || true
-		systemctl start forgejo > /dev/null 2>&1
+		chown -R gogs:gogs /opt/gogs /var/lib/gogs 2>/dev/null || true
+		systemctl start gogs > /dev/null 2>&1
 		if [ $? -ne 0 ]; then
-			err_detail=$(journalctl -u forgejo -n 3 --no-pager -o cat 2>/dev/null | tr '\n' ' ')
-			check_result "$E_RESTART" "Failed to start forgejo service: ${err_detail}"
+			err_detail=$(journalctl -u gogs -n 3 --no-pager -o cat 2>/dev/null | tr '\n' ' ')
+			check_result "$E_RESTART" "Failed to start gogs service: ${err_detail}"
 		fi
-		"$BIN/v-log-action" "system" "Info" "System" "Started Forgejo Git server."
+		"$BIN/v-log-action" "system" "Info" "System" "Started Gogs Git server."
 		;;
 	stop)
-		systemctl stop forgejo > /dev/null 2>&1
-		check_result $? "Failed to stop forgejo service" "$E_RESTART"
-		"$BIN/v-log-action" "system" "Info" "System" "Stopped Forgejo Git server."
+		systemctl stop gogs > /dev/null 2>&1
+		check_result $? "Failed to stop gogs service" "$E_RESTART"
+		"$BIN/v-log-action" "system" "Info" "System" "Stopped Gogs Git server."
 		;;
 	restart)
-		chown root:forgejo /etc/forgejo /etc/forgejo/app.ini 2>/dev/null || true
-		chmod 770 /etc/forgejo 2>/dev/null || true
-		chmod 660 /etc/forgejo/app.ini 2>/dev/null || true
-		systemctl restart forgejo > /dev/null 2>&1
+		chown -R gogs:gogs /opt/gogs /var/lib/gogs 2>/dev/null || true
+		systemctl restart gogs > /dev/null 2>&1
 		if [ $? -ne 0 ]; then
-			err_detail=$(journalctl -u forgejo -n 3 --no-pager -o cat 2>/dev/null | tr '\n' ' ')
-			check_result "$E_RESTART" "Failed to restart forgejo service: ${err_detail}"
+			err_detail=$(journalctl -u gogs -n 3 --no-pager -o cat 2>/dev/null | tr '\n' ' ')
+			check_result "$E_RESTART" "Failed to restart gogs service: ${err_detail}"
 		fi
-		"$BIN/v-log-action" "system" "Info" "System" "Restarted Forgejo Git server."
+		"$BIN/v-log-action" "system" "Info" "System" "Restarted Gogs Git server."
 		;;
 	root_url)
 		if [ -z "$arg1" ]; then
-			check_result "$E_INVALID" "ROOT_URL value cannot be empty"
+			check_result "$E_INVALID" "EXTERNAL_URL value cannot be empty"
 		fi
-		update_forgejo_root_url "$arg1"
+		update_gogs_external_url "$arg1" ""
 		"$BIN/v-change-sys-config-value" "GIT_SERVER_URL" "$arg1"
-		systemctl restart forgejo > /dev/null 2>&1
-		"$BIN/v-log-action" "system" "Info" "System" "Updated Forgejo ROOT_URL to $arg1."
+		systemctl restart gogs > /dev/null 2>&1
+		"$BIN/v-log-action" "system" "Info" "System" "Updated Gogs EXTERNAL_URL to $arg1."
 		;;
 	admin_user)
-		gh_user=$(echo "$arg1" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9._-')
-		gh_email="$arg2"
+		gogs_user=$(echo "$arg1" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9._-')
+		gogs_email="$arg2"
 		pass_file="$arg3"
-		if [ -z "$gh_user" ] || [ -z "$gh_email" ] || [ ! -f "$pass_file" ]; then
+		if [ -z "$gogs_user" ] || [ -z "$gogs_email" ] || [ ! -f "$pass_file" ]; then
 			check_result "$E_INVALID" "Missing username, email, or password file"
 		fi
-		gh_pass=$(cat "$pass_file")
-		if [ ${#gh_pass} -lt 8 ]; then
-			check_result "$E_INVALID" "Password must be at least 8 characters long"
+		gogs_pass=$(cat "$pass_file")
+		if [ ${#gogs_pass} -lt 6 ]; then
+			check_result "$E_INVALID" "Password must be at least 6 characters long"
 		fi
-		sudo -u forgejo /usr/local/bin/forgejo admin user create \
-			--config /etc/forgejo/app.ini \
-			--username "$gh_user" \
-			--email "$gh_email" \
-			--password "$gh_pass" \
-			--admin \
-			--must-change-password=false > /dev/null 2>&1
-		if [ $? -ne 0 ]; then
-			# If user already exists, update password instead
-			sudo -u forgejo /usr/local/bin/forgejo admin user change-password \
-				--config /etc/forgejo/app.ini \
-				--username "$gh_user" \
-				--password "$gh_pass" \
-				--must-change-password=false > /dev/null 2>&1
-			check_result $? "Failed to create or update Forgejo admin user $gh_user"
-		fi
-		"$BIN/v-log-action" "system" "Info" "System" "Configured Forgejo admin account ($gh_user)."
+		sudo -u gogs /opt/gogs/gogs admin create-user \
+			--config "$gogs_ini" \
+			--name "$gogs_user" \
+			--email "$gogs_email" \
+			--password "$gogs_pass" \
+			--admin > /dev/null 2>&1
+		check_result $? "Failed to create Gogs admin user $gogs_user (user may already exist)"
+		"$BIN/v-log-action" "system" "Info" "System" "Created Gogs admin account ($gogs_user)."
 		;;
 	subdomain)
 		enable_ssl="${arg2:-yes}"
 		owner="${arg3:-admin}"
 		if [ -z "$arg1" ]; then
-			check_result "$E_INVALID" "Subdomain cannot be empty (use 'none' to revert to panel subpath)"
+			check_result "$E_INVALID" "Subdomain cannot be empty (use 'none' to revert to /git/)"
 		fi
 
 		if [ "$arg1" = "none" ] || [ "$arg1" = "panel" ]; then
 			fqdn=$(hostname -f 2>/dev/null || hostname)
 			new_url="https://${fqdn}/git/"
-			update_forgejo_root_url "$new_url"
+			update_gogs_external_url "$new_url" "$fqdn"
 			"$BIN/v-delete-sys-config-value" "GIT_SERVER_DOMAIN"
 			"$BIN/v-delete-sys-config-value" "GIT_SERVER_SSL"
 			"$BIN/v-change-sys-config-value" "GIT_SERVER_URL" "$new_url"
-			systemctl restart forgejo > /dev/null 2>&1
-			"$BIN/v-log-action" "system" "Info" "System" "Reverted Forgejo Git server to hostname /git/ subpath ($new_url)."
+			systemctl restart gogs > /dev/null 2>&1
+			"$BIN/v-log-action" "system" "Info" "System" "Reverted Gogs Git server to hostname /git/ subpath ($new_url)."
 		else
 			domain=$(echo "$arg1" | tr '[:upper:]' '[:lower:]' | sed 's|^https\?://||; s|/.*$||')
 			is_domain_format_valid "$domain"
@@ -148,22 +141,22 @@ case "$action" in
 			fi
 
 			for tpl_ext in tpl stpl; do
-				if [ -f "$tpl_target_dir/forgejo.$tpl_ext" ] && [ "$port" != "3000" ]; then
-					sed -i "s|proxy_pass http://127\.0\.0\.1:[0-9]\+;|proxy_pass http://127.0.0.1:${port};|g" "$tpl_target_dir/forgejo.$tpl_ext"
+				if [ -f "$tpl_target_dir/gogs.$tpl_ext" ] && [ "$port" != "3000" ]; then
+					sed -i "s|proxy_pass http://127\.0\.0\.1:[0-9]\+;|proxy_pass http://127.0.0.1:${port};|g" "$tpl_target_dir/gogs.$tpl_ext"
 				fi
 			done
 
 			if ! grep -q "DOMAIN='$domain'" "$HESTIA/data/users/$owner/web.conf" 2>/dev/null; then
 				"$BIN/v-add-web-domain" "$owner" "$domain" "" "no"
-				check_result $? "Failed to create web domain $domain for Forgejo"
+				check_result $? "Failed to create web domain $domain for Gogs"
 			fi
 
 			if [ "$WEB_SYSTEM" = "nginx" ]; then
-				"$BIN/v-change-web-domain-tpl" "$owner" "$domain" "forgejo" "yes"
-				check_result $? "Failed to apply Forgejo Nginx template on $domain"
+				"$BIN/v-change-web-domain-tpl" "$owner" "$domain" "gogs" "yes"
+				check_result $? "Failed to apply Gogs Nginx template on $domain"
 			elif [ "$PROXY_SYSTEM" = "nginx" ]; then
-				"$BIN/v-change-web-domain-proxy-tpl" "$owner" "$domain" "forgejo" "" "yes"
-				check_result $? "Failed to apply Forgejo Nginx proxy template on $domain"
+				"$BIN/v-change-web-domain-proxy-tpl" "$owner" "$domain" "gogs" "" "yes"
+				check_result $? "Failed to apply Gogs Nginx proxy template on $domain"
 			fi
 
 			ssl_active="no"
@@ -180,13 +173,13 @@ case "$action" in
 				fi
 			fi
 
-			update_forgejo_root_url "$new_url"
+			update_gogs_external_url "$new_url" "$domain"
 			"$BIN/v-change-sys-config-value" "GIT_SERVER_DOMAIN" "$domain"
 			"$BIN/v-change-sys-config-value" "GIT_SERVER_SSL" "$ssl_active"
 			"$BIN/v-change-sys-config-value" "GIT_SERVER_URL" "$new_url"
-			systemctl restart forgejo > /dev/null 2>&1
+			systemctl restart gogs > /dev/null 2>&1
 
-			"$BIN/v-log-action" "system" "Info" "System" "Configured Forgejo subdomain $domain (SSL: $ssl_active, URL: $new_url)."
+			"$BIN/v-log-action" "system" "Info" "System" "Configured Gogs subdomain $domain (SSL: $ssl_active, URL: $new_url)."
 
 			if [ "$le_failed" = "yes" ]; then
 				check_result "$E_CONNECT" "Subdomain $domain configured over HTTP, but Let's Encrypt SSL failed. Verify DNS points to this server and retry SSL."

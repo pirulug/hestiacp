@@ -1,10 +1,10 @@
 #!/bin/bash
-# info: get system Forgejo Git server status and details
+# info: get system Gogs Git server status and details
 # options: [FORMAT]
 #
 # example: v-list-sys-git-server json
 #
-# This function outputs the Forgejo Git server configuration and status.
+# This function outputs the Gogs Git server configuration and status.
 
 #----------------------------------------------------------#
 #                Variables & Functions                     #
@@ -24,48 +24,49 @@ source_conf "$HESTIA/conf/hestia.conf"
 #                       Action                             #
 #----------------------------------------------------------#
 
-if [ "$GIT_SERVER" != "forgejo" ] || [ ! -f "/etc/forgejo/app.ini" ]; then
+gogs_ini="/opt/gogs/custom/conf/app.ini"
+if [ "$GIT_SERVER" != "gogs" ] || [ ! -f "$gogs_ini" ]; then
 	if [ "$format" = "json" ]; then
 		echo "{}"
 	else
-		echo "Forgejo Git server is not configured"
+		echo "Gogs Git server is not configured"
 	fi
 	exit
 fi
 
 status="stopped"
-if systemctl is-active --quiet forgejo 2>/dev/null; then
+if systemctl is-active --quiet gogs 2>/dev/null; then
 	status="running"
 fi
 
 port="${GIT_SERVER_PORT:-3000}"
 root_url="${GIT_SERVER_URL:-}"
 if [ -z "$root_url" ]; then
-	root_url=$(grep -E '^\s*ROOT_URL\s*=' /etc/forgejo/app.ini 2>/dev/null | head -n1 | cut -d'=' -f2- | xargs)
+	root_url=$(grep -E '^\s*EXTERNAL_URL\s*=' "$gogs_ini" 2>/dev/null | head -n1 | cut -d'=' -f2- | xargs)
 fi
 
 version="unknown"
-if [ -x /usr/local/bin/forgejo ]; then
-	version=$(/usr/local/bin/forgejo --version 2>/dev/null | awk '{print $3}' | head -n1)
+if [ -x /opt/gogs/gogs ]; then
+	version=$(/opt/gogs/gogs --version 2>/dev/null | awk '{print $3}' | head -n1)
 	if [ -z "$version" ]; then
 		version="unknown"
 	fi
 fi
 
 repos_count=0
-if [ -d "/var/lib/forgejo/repositories" ]; then
-	repos_count=$(find /var/lib/forgejo/repositories -mindepth 2 -maxdepth 2 -type d -name "*.git" 2>/dev/null | wc -l)
+if [ -d "/var/lib/gogs/repositories" ]; then
+	repos_count=$(find /var/lib/gogs/repositories -mindepth 2 -maxdepth 2 -type d -name "*.git" 2>/dev/null | wc -l)
 fi
 
 disk_usage="0M"
-if [ -d "/var/lib/forgejo" ]; then
-	disk_usage=$(du -sh /var/lib/forgejo 2>/dev/null | awk '{print $1}')
+if [ -d "/var/lib/gogs" ]; then
+	disk_usage=$(du -sh /var/lib/gogs 2>/dev/null | awk '{print $1}')
 	if [ -z "$disk_usage" ]; then
 		disk_usage="0M"
 	fi
 fi
 
-ssh_port=$(grep -E '^\s*SSH_PORT\s*=' /etc/forgejo/app.ini 2>/dev/null | head -n1 | cut -d'=' -f2- | xargs)
+ssh_port=$(grep -E '^\s*SSH_PORT\s*=' "$gogs_ini" 2>/dev/null | head -n1 | cut -d'=' -f2- | xargs)
 ssh_port="${ssh_port:-2222}"
 git_domain="${GIT_SERVER_DOMAIN:-}"
 git_ssl="${GIT_SERVER_SSL:-no}"
@@ -74,7 +75,7 @@ case "$format" in
 	json)
 		echo "{"
 		echo "  \"server\": {"
-		echo "    \"ENGINE\": \"forgejo\","
+		echo "    \"ENGINE\": \"gogs\","
 		echo "    \"STATUS\": \"$status\","
 		echo "    \"VERSION\": \"$version\","
 		echo "    \"PORT\": \"$port\","
@@ -88,7 +89,7 @@ case "$format" in
 		echo "}"
 		;;
 	*)
-		echo "ENGINE: forgejo"
+		echo "ENGINE: gogs"
 		echo "STATUS: $status"
 		echo "VERSION: $version"
 		echo "PORT: $port"

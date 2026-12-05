@@ -30,7 +30,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 		unset($output);
 
 		if (empty($_SESSION["error_msg"])) {
-			$_SESSION["GIT_SERVER"] = "forgejo";
+			$_SESSION["GIT_SERVER"] = "gogs";
 			if (!empty($v_subdomain)) {
 				// $user is already quoteshellarg-escaped by main.php
 				$sub_cmd =
@@ -46,7 +46,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 				unset($sub_output);
 			}
 			if (empty($_SESSION["error_msg"])) {
-				$_SESSION["ok_msg"] = _("Servidor Git Forgejo instalado e iniciado correctamente con MariaDB.");
+				$_SESSION["ok_msg"] = _("Servidor Git Gogs instalado e iniciado correctamente con MariaDB.");
 			}
 		}
 		header("Location: /list/git-server/");
@@ -69,9 +69,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 		unset($output);
 		if (empty($_SESSION["error_msg"])) {
 			if ($v_subdomain === "none" || $v_subdomain === "panel") {
-				$_SESSION["ok_msg"] = _("Forgejo volvió a la subruta /git/ del panel.");
+				$_SESSION["ok_msg"] = _("Gogs volvió a la subruta /git/ del panel.");
 			} else {
-				$_SESSION["ok_msg"] = sprintf(_("Subdominio %s configurado correctamente para Forgejo."), htmlspecialchars($v_subdomain));
+				$_SESSION["ok_msg"] = sprintf(_("Subdominio %s configurado correctamente para Gogs."), htmlspecialchars($v_subdomain));
 			}
 		}
 		header("Location: /list/git-server/");
@@ -101,7 +101,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 		unset($output);
 
 		if (empty($_SESSION["error_msg"])) {
-			$_SESSION["ok_msg"] = sprintf(_("Cuenta administradora '%s' configurada en Forgejo."), htmlspecialchars($gh_user));
+			$_SESSION["ok_msg"] = sprintf(_("Cuenta administradora '%s' creada en Gogs."), htmlspecialchars($gh_user));
 		}
 		header("Location: /list/git-server/");
 		exit();
@@ -119,14 +119,14 @@ if (in_array($action, ["start", "stop", "restart", "delete"], true)) {
 		unset($output);
 		if (empty($_SESSION["error_msg"])) {
 			unset($_SESSION["GIT_SERVER"]);
-			$_SESSION["ok_msg"] = _("Servidor Git Forgejo desinstalado.");
+			$_SESSION["ok_msg"] = _("Servidor Git Gogs desinstalado.");
 		}
 	} else {
 		exec(HESTIA_CMD . "v-change-sys-git-server " . quoteshellarg($action), $output, $return_var);
 		check_return_code($return_var, $output);
 		unset($output);
 		if (empty($_SESSION["error_msg"])) {
-			$_SESSION["ok_msg"] = sprintf(_("Acción '%s' ejecutada en Forgejo."), htmlspecialchars($action));
+			$_SESSION["ok_msg"] = sprintf(_("Acción '%s' ejecutada en Gogs."), htmlspecialchars($action));
 		}
 	}
 	header("Location: /list/git-server/");

@@ -1,10 +1,10 @@
 #=========================================================================#
-# Forgejo Git Server Template (Nginx Proxy)                               #
+# Gogs Git Server Template (Nginx + PHP-FPM)                              #
 # DO NOT MODIFY THIS FILE! CHANGES WILL BE LOST WHEN REBUILDING DOMAINS   #
 #=========================================================================#
 
 server {
-	listen      %ip%:%proxy_port%;
+	listen      %ip%:%web_port%;
 	server_name %domain_idn% %alias_idn%;
 	root        %docroot%;
 	access_log  /var/log/nginx/domains/%domain%.log combined;
@@ -26,8 +26,6 @@ server {
 		proxy_set_header X-Real-IP $remote_addr;
 		proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 		proxy_set_header X-Forwarded-Proto $scheme;
-		proxy_set_header Upgrade $http_upgrade;
-		proxy_set_header Connection "Upgrade";
 		proxy_read_timeout 300s;
 	}
 

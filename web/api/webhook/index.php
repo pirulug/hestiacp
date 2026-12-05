@@ -57,11 +57,11 @@ $user = $_GET["user"] ?? "";
 $domain = $_GET["domain"] ?? "";
 $secret = $_GET["secret"] ?? "";
 
-// Detect headers (GitHub, Forgejo, Gitea, GitLab, Bitbucket)
-$event_type = $_SERVER["HTTP_X_GITHUB_EVENT"] ?? $_SERVER["HTTP_X_FORGEJO_EVENT"] ?? $_SERVER["HTTP_X_GITEA_EVENT"] ?? $_SERVER["HTTP_X_GITLAB_EVENT"] ?? $_SERVER["HTTP_X_EVENT_KEY"] ?? "push";
-$delivery_id = $_SERVER["HTTP_X_GITHUB_DELIVERY"] ?? $_SERVER["HTTP_X_FORGEJO_DELIVERY"] ?? $_SERVER["HTTP_X_GITEA_DELIVERY"] ?? $_SERVER["HTTP_X_REQUEST_ID"] ?? "-";
+// Detect headers (GitHub, Gogs, Forgejo, Gitea, GitLab, Bitbucket)
+$event_type = $_SERVER["HTTP_X_GITHUB_EVENT"] ?? $_SERVER["HTTP_X_GOGS_EVENT"] ?? $_SERVER["HTTP_X_FORGEJO_EVENT"] ?? $_SERVER["HTTP_X_GITEA_EVENT"] ?? $_SERVER["HTTP_X_GITLAB_EVENT"] ?? $_SERVER["HTTP_X_EVENT_KEY"] ?? "push";
+$delivery_id = $_SERVER["HTTP_X_GITHUB_DELIVERY"] ?? $_SERVER["HTTP_X_GOGS_DELIVERY"] ?? $_SERVER["HTTP_X_FORGEJO_DELIVERY"] ?? $_SERVER["HTTP_X_GITEA_DELIVERY"] ?? $_SERVER["HTTP_X_REQUEST_ID"] ?? "-";
 
-if (empty($user) || empty($domain) || (empty($secret) && empty($_SERVER["HTTP_X_HUB_SIGNATURE_256"]) && empty($_SERVER["HTTP_X_FORGEJO_SIGNATURE"]) && empty($_SERVER["HTTP_X_GITEA_SIGNATURE"]) && empty($_SERVER["HTTP_X_GITLAB_TOKEN"]))) {
+if (empty($user) || empty($domain) || (empty($secret) && empty($_SERVER["HTTP_X_HUB_SIGNATURE_256"]) && empty($_SERVER["HTTP_X_GOGS_SIGNATURE"]) && empty($_SERVER["HTTP_X_FORGEJO_SIGNATURE"]) && empty($_SERVER["HTTP_X_GITEA_SIGNATURE"]) && empty($_SERVER["HTTP_X_GITLAB_TOKEN"]))) {
 	http_response_code(400);
 	$msg = "Missing required parameters (user, domain, secret)";
 	echo json_encode(["status" => "error", "message" => $msg]);
@@ -118,9 +118,9 @@ if (!empty($secret) && hash_equals($git_data["WEBHOOK_SECRET"], $secret)) {
 	if (hash_equals($expected_sig, $_SERVER["HTTP_X_HUB_SIGNATURE_256"])) {
 		$raw_secret_valid = true;
 	}
-} elseif (!empty($_SERVER["HTTP_X_FORGEJO_SIGNATURE"]) || !empty($_SERVER["HTTP_X_GITEA_SIGNATURE"])) {
+} elseif (!empty($_SERVER["HTTP_X_GOGS_SIGNATURE"]) || !empty($_SERVER["HTTP_X_FORGEJO_SIGNATURE"]) || !empty($_SERVER["HTTP_X_GITEA_SIGNATURE"])) {
 	$expected_hex = hash_hmac("sha256", $payload_raw, $git_data["WEBHOOK_SECRET"]);
-	$header_sig = $_SERVER["HTTP_X_FORGEJO_SIGNATURE"] ?? $_SERVER["HTTP_X_GITEA_SIGNATURE"];
+	$header_sig = $_SERVER["HTTP_X_GOGS_SIGNATURE"] ?? ($_SERVER["HTTP_X_FORGEJO_SIGNATURE"] ?? $_SERVER["HTTP_X_GITEA_SIGNATURE"]);
 	if (hash_equals($expected_hex, $header_sig)) {
 		$raw_secret_valid = true;
 	}
