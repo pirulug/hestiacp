@@ -141,7 +141,7 @@ if [ ! -x /opt/gogs/gogs ]; then
 	chmod 755 /opt/gogs/gogs
 fi
 
-mkdir -p /opt/gogs/custom/conf /var/lib/gogs/repositories /var/lib/gogs/data /var/lib/gogs/log
+mkdir -p /opt/gogs/custom/conf /opt/gogs/custom/public/img /opt/gogs/custom/public/css /opt/gogs/custom/templates/inject /var/lib/gogs/repositories /var/lib/gogs/data /var/lib/gogs/log
 
 # Generate secrets and MariaDB credentials
 secret_key=$(openssl rand -hex 24)
@@ -167,9 +167,11 @@ FLUSH PRIVILEGES;
 SQL
 check_result $? "Failed to create MariaDB database and user for Gogs"
 
+brand_name="${APP_NAME:-PiruHost} Git"
+
 # Write /opt/gogs/custom/conf/app.ini
 cat <<EOF > /opt/gogs/custom/conf/app.ini
-BRAND_NAME = HestiaCP Git
+BRAND_NAME = ${brand_name}
 RUN_USER   = gogs
 RUN_MODE   = prod
 
@@ -207,6 +209,265 @@ REQUIRE_SIGNIN_VIEW  = false
 MODE      = file
 LEVEL     = Warn
 ROOT_PATH = /var/lib/gogs/log
+EOF
+
+# Apply whitelabel logos and #ff0055 custom theme
+if [ -f "$HESTIA/web/images/favicon.png" ]; then
+	cp -f "$HESTIA/web/images/favicon.png" /opt/gogs/custom/public/img/favicon.png
+fi
+if [ -f "$HESTIA/web/images/logo.png" ]; then
+	cp -f "$HESTIA/web/images/logo.png" /opt/gogs/custom/public/img/gogs-lg.png
+fi
+
+cat <<'EOF' > /opt/gogs/custom/templates/inject/head.tmpl
+<link rel="stylesheet" href="{{AppSubURL}}/css/custom.css">
+EOF
+
+cat <<'EOF' > /opt/gogs/custom/public/css/custom.css
+:root {
+	--brand-primary: #ff0055;
+	--brand-primary-hover: #d90048;
+	--bg-body: #0f1115;
+	--bg-surface: #171a21;
+	--bg-surface-alt: #1f242e;
+	--bg-code: #0d1117;
+	--border-color: #2b313d;
+	--text-main: #e6edf3;
+	--text-muted: #9aa4b2;
+}
+
+html,
+body,
+.full.height {
+	background-color: var(--bg-body) !important;
+	color: var(--text-main) !important;
+}
+
+.following.bar.light,
+.ui.menu,
+.ui.top.menu,
+footer {
+	background-color: var(--bg-surface) !important;
+	border-color: var(--border-color) !important;
+	color: var(--text-main) !important;
+}
+
+.following.bar.light {
+	border-bottom: 2px solid var(--brand-primary) !important;
+}
+
+.ui.menu .item,
+.ui.secondary.pointing.menu .item,
+.ui.tabular.menu .item,
+.ui.header,
+h1, h2, h3, h4, h5 {
+	color: var(--text-main) !important;
+}
+
+.ui.tabular.menu {
+	border-bottom-color: var(--border-color) !important;
+}
+
+.ui.tabular.menu .active.item {
+	background-color: var(--bg-body) !important;
+	border-color: var(--border-color) !important;
+	border-top: 2px solid var(--brand-primary) !important;
+	border-bottom-color: var(--bg-body) !important;
+	color: var(--brand-primary) !important;
+}
+
+.ui.secondary.pointing.menu .active.item {
+	border-color: var(--brand-primary) !important;
+	color: var(--brand-primary) !important;
+}
+
+.ui.top.menu .item.active,
+.following.bar .top.menu a.item:hover {
+	color: var(--brand-primary) !important;
+}
+
+.ui.segment,
+.ui.attached.segment,
+.ui.attached.header,
+.ui.top.attached.header,
+.ui.table,
+.ui.card,
+.ui.cards > .card,
+.ui.modal,
+.ui.modal > .header,
+.ui.modal > .content,
+.ui.modal > .actions,
+.ui.dropdown .menu,
+.repository .header-wrapper,
+.repository .metas .ui.label,
+.ui.message {
+	background-color: var(--bg-surface) !important;
+	border-color: var(--border-color) !important;
+	color: var(--text-main) !important;
+}
+
+.ui.table thead th,
+.ui.attached.header,
+.ui.top.attached.header,
+.ui.table tr:hover,
+.ui.dropdown .menu > .item:hover,
+.repository .file-list tr:hover {
+	background-color: var(--bg-surface-alt) !important;
+	color: var(--text-main) !important;
+}
+
+.ui.table td,
+.ui.table th,
+.ui.divided.list > .item,
+.ui.celled.list > .item,
+.ui.attached.segment,
+.ui.menu .dropdown.item .menu .item {
+	border-color: var(--border-color) !important;
+	color: var(--text-main) !important;
+}
+
+input,
+textarea,
+select,
+.ui.form input,
+.ui.form textarea,
+.ui.form select,
+.ui.selection.dropdown,
+.ui.input input {
+	background-color: var(--bg-body) !important;
+	border-color: var(--border-color) !important;
+	color: var(--text-main) !important;
+}
+
+.ui.form .field > label,
+.ui.checkbox label,
+.text.grey,
+.text.light.grey,
+.time-since {
+	color: var(--text-muted) !important;
+}
+
+.ui.button,
+.ui.basic.button,
+.ui.compact.button,
+.ui.labeled.button > .button,
+.ui.labeled.button > .ui.basic.button,
+.repository .ui.dropdown.button,
+.repository .branch-dropdown .ui.button {
+	background-color: var(--bg-surface-alt) !important;
+	color: var(--text-main) !important;
+	border: 1px solid var(--border-color) !important;
+	box-shadow: none !important;
+}
+
+.ui.button:hover,
+.ui.basic.button:hover,
+.ui.compact.button:hover,
+.ui.labeled.button > .button:hover,
+.ui.labeled.button > .ui.basic.button:hover {
+	background-color: #282f3c !important;
+	color: #ffffff !important;
+}
+
+.ui.label,
+.ui.basic.label,
+.ui.labeled.button > .label,
+.ui.labeled.button > .ui.basic.label {
+	background-color: var(--bg-body) !important;
+	color: var(--text-main) !important;
+	border-color: var(--border-color) !important;
+}
+
+.ui.basic.label:before,
+.ui.pointing.label:before {
+	background-color: var(--bg-body) !important;
+	border-color: var(--border-color) !important;
+}
+
+a,
+.ui.breadcrumb a,
+.repository .metas .ui.label a {
+	color: var(--brand-primary) !important;
+}
+
+a:hover {
+	color: var(--brand-primary-hover) !important;
+}
+
+.ui.green.button,
+.ui.green.buttons .button,
+.ui.blue.button,
+.ui.blue.buttons .button,
+.ui.primary.button,
+.ui.primary.buttons .button {
+	background-color: var(--brand-primary) !important;
+	border-color: var(--brand-primary) !important;
+	color: #ffffff !important;
+}
+
+.ui.green.button:hover,
+.ui.blue.button:hover,
+.ui.primary.button:hover {
+	background-color: var(--brand-primary-hover) !important;
+	border-color: var(--brand-primary-hover) !important;
+}
+
+/* Code viewer & syntax highlighting */
+pre,
+code,
+.markdown pre,
+.markdown code,
+.repository.file.list .code-view,
+.repository.file.list .code-view table,
+.repository.file.list .code-view td,
+.repository.file.list .code-view td.lines-num,
+.repository.file.list .code-view td.lines-code,
+.repository.file.list .code-view td.lines-code pre,
+.repository.file.list .code-view td.lines-code ol,
+.repository.file.list .code-view td.lines-code li,
+.code-view,
+.code-view table,
+.code-view td,
+.lines-num,
+.lines-code,
+.lines-code pre,
+.lines-code ol,
+.lines-code li,
+.prettyprint,
+.prettyprint ol.linenums,
+.prettyprint ol.linenums li,
+.hljs {
+	background-color: var(--bg-code) !important;
+	background: var(--bg-code) !important;
+	color: var(--text-main) !important;
+	border-color: var(--border-color) !important;
+}
+
+.lines-num,
+.lines-num span {
+	color: #6e7681 !important;
+	background-color: #12151c !important;
+}
+
+.prettyprint .pln,
+.hljs { color: #e6edf3 !important; }
+.prettyprint .kwd,
+.hljs-keyword { color: #ff7b72 !important; }
+.prettyprint .str,
+.hljs-string { color: #a5d6ff !important; }
+.prettyprint .com,
+.hljs-comment { color: #8b949e !important; }
+.prettyprint .typ,
+.hljs-title,
+.hljs-type { color: #d2a8ff !important; }
+.prettyprint .lit,
+.hljs-number { color: #79c0ff !important; }
+.prettyprint .pun { color: #c9d1d9 !important; }
+.prettyprint .tag,
+.hljs-tag { color: #7ee787 !important; }
+.prettyprint .atn,
+.hljs-attr { color: #79c0ff !important; }
+.prettyprint .atv { color: #a5d6ff !important; }
 EOF
 
 chown -R gogs:gogs /opt/gogs /var/lib/gogs
