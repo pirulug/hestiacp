@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v2026-12-3] - PiruHost Fork Release
+
+- Add per-user personal GitHub App setup (`v-add-user-github-app`), OAuth manifest/install callback hardening, and user-scoped webhook routing (`/api/webhook/github/?user=...`)
+- Redesign Git and GitHub web UI/UX (`/list/github/` and `/edit/git/`) with responsive two-column workspace layout, skeleton loading states, visibility/linked filters with live counts, sorting, pagination, quick-deploy domain linking, expandable live log terminal, and one-click copy for webhook URLs and secrets
+- Extend zero-dependency Rust binary `hestia-core` with `github-user-status-json`, `github-app-status-json`, `github-webhook-match` (pure-Rust HMAC-SHA256 verification), `git-logs-json`, and `git-domain-map-json` with safe Bash/PHP fallbacks
+- Optimize GitHub API endpoints (`/api/github/repos.php`, `/api/github/branches.php`) with session TTL caching, `ETag`/`304 Not Modified` conditional requests, and `session_write_close()` lock release
+- Add auto-provisioning WireGuard VPN client CLI (`v-auto-vpn-client`) and API endpoint (`/api/vpn/auto.php`)
+- Automatically refresh legacy pre-1.10.10 phpMyAdmin SSO endpoints during Debian package upgrades (`src/deb/hestia/postinst`)
+
 ## [v2026-12-2] - PiruHost Fork Release
 
 - Add GitHub App integration (Vercel/Dokploy style) with 1-click Manifest Flow setup (`v-add-sys-github-app`, `v-list-sys-github-app`, `v-delete-sys-github-app`)
