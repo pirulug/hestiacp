@@ -36,7 +36,7 @@ function hestia_github_verify_state($state) {
 	return is_array($data) ? $data : null;
 }
 
-function hestia_github_api_request($url, $token = "", $method = "GET") {
+function hestia_github_api_request($url, $token = "", $method = "GET", $etag = "") {
 	$headers = [
 		"Accept: application/vnd.github+json",
 		"User-Agent: HestiaCP-GitHub-App",
@@ -45,11 +45,24 @@ function hestia_github_api_request($url, $token = "", $method = "GET") {
 	if (!empty($token)) {
 		$headers[] = "Authorization: Bearer " . $token;
 	}
+	if (!empty($etag) && $method === "GET") {
+		$headers[] = "If-None-Match: " . $etag;
+	}
+
+	$response_etag = "";
 	$ch = curl_init($url);
 	$opts = [
 		CURLOPT_RETURNTRANSFER => true,
 		CURLOPT_TIMEOUT => 20,
+		CURLOPT_CONNECTTIMEOUT => 8,
+		CURLOPT_ENCODING => "",
 		CURLOPT_HTTPHEADER => $headers,
+		CURLOPT_HEADERFUNCTION => function ($curl, $header_line) use (&$response_etag) {
+			if (stripos($header_line, "etag:") === 0) {
+				$response_etag = trim(substr($header_line, 5));
+			}
+			return strlen($header_line);
+		},
 	];
 	if ($method === "POST") {
 		$opts[CURLOPT_POST] = true;
@@ -63,7 +76,8 @@ function hestia_github_api_request($url, $token = "", $method = "GET") {
 	return [
 		"code" => $code,
 		"body" => (string) $body,
-		"json" => json_decode((string) $body, true),
+		"json" => $code === 304 ? null : json_decode((string) $body, true),
+		"etag" => $response_etag,
 		"error" => $err,
 	];
 }
@@ -87,4 +101,53 @@ function hestia_github_get_user_token($user_plain) {
 		"expires" => time() + 2700,
 	];
 	return $token;
+}
+
+/**
+ * Returns a map of normalized lowercase `owner/repo` => ["domain1.com", ...] for a user.
+ * Uses `hestia-core git-domain-map-json` when available for sub-millisecond parsing.
+ */
+function hestia_github_get_repo_domain_map($user_plain) {
+	if (!preg_match("/^[a-zA-Z0-9_-]+$/", (string) $user_plain)) {
+		return [];
+	}
+	$git_conf = "/usr/local/hestia/data/users/" . $user_plain . "/git.conf";
+	if (!is_readable($git_conf)) {
+		return [];
+	}
+
+	$core_bin = defined("HESTIA_DIR_BIN") ? HESTIA_DIR_BIN . "hestia-core" : "/usr/local/hestia/bin/hestia-core";
+	if (is_executable($core_bin)) {
+		$out = [];
+		$ret = 0;
+		exec(quoteshellarg($core_bin) . " git-domain-map-json " . quoteshellarg($git_conf), $out, $ret);
+		if ($ret === 0 && !empty($out)) {
+			$decoded = json_decode(implode("", $out), true);
+			if (is_array($decoded)) {
+				return $decoded;
+			}
+		}
+	}
+
+	$map = [];
+	$lines = @file($git_conf, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+	if (!is_array($lines)) {
+		return [];
+	}
+	foreach ($lines as $line) {
+		if (preg_match("/DOMAIN='([^']+)'/", $line, $dm) && preg_match("/REPO='([^']+)'/", $line, $rm)) {
+			$domain = $dm[1];
+			$repo = strtolower(trim($rm[1]));
+			$repo = preg_replace("#^(?:https?://github\.com/|git@github\.com:|ssh://git@github\.com/)#", "", $repo);
+			$repo = preg_replace("/\.git$/", "", $repo);
+			$repo = trim($repo, "/");
+			if (str_contains($repo, "/")) {
+				$map[$repo] = $map[$repo] ?? [];
+				if (!in_array($domain, $map[$repo], true)) {
+					$map[$repo][] = $domain;
+				}
+			}
+		}
+	}
+	return $map;
 }

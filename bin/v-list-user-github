@@ -33,6 +33,11 @@ is_object_valid "user" "USER" "$user"
 #                       Action                             #
 #----------------------------------------------------------#
 
+if [ "$format" = "json" ] && [ -x "$BIN/hestia-core" ]; then
+	"$BIN/hestia-core" github-user-status-json "$HESTIA/data" "$user"
+	exit 0
+fi
+
 app_configured="no"
 app_scope="none"
 app_slug=""

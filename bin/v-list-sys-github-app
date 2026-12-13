@@ -24,6 +24,11 @@ source_conf "$HESTIA/conf/hestia.conf"
 #                       Action                             #
 #----------------------------------------------------------#
 
+if [ "$format" = "json" ] && [ -x "$BIN/hestia-core" ]; then
+	"$BIN/hestia-core" github-app-status-json "$HESTIA/data"
+	exit 0
+fi
+
 github_conf="$HESTIA/data/github/app.conf"
 github_pem="$HESTIA/data/github/private-key.pem"
 

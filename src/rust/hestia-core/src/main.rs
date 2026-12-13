@@ -1,3 +1,4 @@
+mod github;
 mod json;
 mod kv;
 
@@ -11,13 +12,20 @@ use std::process::{self, Command};
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
-        eprintln!("Usage: hestia-core <wg-clients-json|git-status-json|conf-upsert|log-tail|sys-metrics-json> ...");
+        eprintln!(
+            "Usage: hestia-core <wg-clients-json|git-status-json|git-logs-json|git-domain-map-json|github-user-status-json|github-app-status-json|github-webhook-match|conf-upsert|log-tail|sys-metrics-json> ..."
+        );
         process::exit(2);
     }
 
     let code = match args[1].as_str() {
         "wg-clients-json" => cmd_wg_clients_json(&args[2..]),
         "git-status-json" => cmd_git_status_json(&args[2..]),
+        "git-logs-json" => github::cmd_git_logs_json(&args[2..]),
+        "git-domain-map-json" => github::cmd_git_domain_map_json(&args[2..]),
+        "github-user-status-json" => github::cmd_github_user_status_json(&args[2..]),
+        "github-app-status-json" => github::cmd_github_app_status_json(&args[2..]),
+        "github-webhook-match" => github::cmd_github_webhook_match(&args[2..]),
         "conf-upsert" => cmd_conf_upsert(&args[2..]),
         "log-tail" => cmd_log_tail(&args[2..]),
         "sys-metrics-json" => cmd_sys_metrics_json(),

@@ -47,6 +47,53 @@ fi
 
 source_conf "$github_conf"
 
+# Fast path: verify HMAC-SHA256, parse JSON, and match domains in Rust (hestia-core)
+if [ -x "$BIN/hestia-core" ]; then
+	if [ -n "$target_user" ]; then
+		match_out=$("$BIN/hestia-core" github-webhook-match "$payload_file" "$signature_256" "$WEBHOOK_SECRET" "$event_type" "$HESTIA/data/users" "$target_user")
+	else
+		match_out=$("$BIN/hestia-core" github-webhook-match "$payload_file" "$signature_256" "$WEBHOOK_SECRET" "$event_type" "$HESTIA/data/users")
+	fi
+	rc=$?
+	if [ "$rc" -eq 43 ]; then
+		echo "Invalid webhook signature"
+		exit 43
+	elif [ "$rc" -eq 44 ]; then
+		echo "Invalid webhook payload"
+		exit 44
+	elif [ "$rc" -eq 0 ]; then
+		if [ "$event_type" = "ping" ]; then
+			echo '{"status":"success","message":"GitHub App webhook ping verified"}'
+			exit 0
+		fi
+		if [ "$event_type" != "push" ]; then
+			echo '{"status":"ignored","message":"Event ignored"}'
+			exit 0
+		fi
+
+		repo_full_name=""
+		pushed_branch=""
+		triggered=0
+		while IFS=$'\t' read -r kind f1 f2 f3; do
+			if [ "$kind" = "META" ]; then
+				repo_full_name="$f1"
+				pushed_branch="$f2"
+			elif [ "$kind" = "MATCH" ] && [ -n "$f1" ] && [ -n "$f2" ] && [ -n "$f3" ]; then
+				nohup "$BIN/v-update-web-domain-git" "$f1" "$f2" "$f3" "yes" > /dev/null 2>&1 &
+				triggered=$((triggered + 1))
+			fi
+		done <<< "$match_out"
+
+		if [ -z "$repo_full_name" ] || [ -z "$pushed_branch" ]; then
+			echo '{"status":"ignored","message":"Missing installation, repository, or branch"}'
+			exit 0
+		fi
+
+		echo "{\"status\":\"success\",\"triggered\":${triggered},\"repository\":\"${repo_full_name}\",\"branch\":\"${pushed_branch}\"}"
+		exit 0
+	fi
+fi
+
 php_bin="/usr/local/hestia/php/bin/php"
 if [ ! -x "$php_bin" ]; then
 	php_bin=$(command -v php || echo "/usr/bin/php")

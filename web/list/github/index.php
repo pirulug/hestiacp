@@ -19,6 +19,8 @@ if ($action === "disconnect") {
 	check_return_code($return_var, $output);
 	unset($output);
 	unset($_SESSION["github_token_cache"][$user_plain]);
+	unset($_SESSION["github_repos_cache"][$user_plain]);
+	unset($_SESSION["github_branches_cache"]);
 	if (empty($_SESSION["error_msg"])) {
 		$_SESSION["ok_msg"] = _("Cuenta de GitHub desconectada.");
 	}
@@ -32,6 +34,8 @@ if ($action === "delete_app" && $is_github_admin) {
 	check_return_code($return_var, $output);
 	unset($output);
 	unset($_SESSION["github_token_cache"]);
+	unset($_SESSION["github_repos_cache"]);
+	unset($_SESSION["github_branches_cache"]);
 	if (empty($_SESSION["error_msg"])) {
 		unset($_SESSION["GITHUB_APP"]);
 		unset($_SESSION["GITHUB_APP_SLUG"]);
@@ -126,6 +130,9 @@ if (!is_array($user_domains)) {
 	$user_domains = [];
 }
 unset($out_domains);
+
+// Map linked repositories -> domains in <1ms using hestia-core Rust binary
+$github_repo_domains = hestia_github_get_repo_domain_map($user_plain);
 
 // Render page
 render_page($user, $TAB, "list_github");

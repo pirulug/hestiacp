@@ -5,6 +5,11 @@ $git_user_query =
 		: (!empty($_GET["user"])
 			? ["user" => $_GET["user"]]
 			: []);
+
+$repo_web_url = "";
+if (!empty($v_repo) && preg_match('#^(?:https?://github\.com/|git@github\.com:)([a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+?)(?:\.git)?$#i', $v_repo, $m)) {
+	$repo_web_url = "https://github.com/" . $m[1];
+}
 ?>
 <!-- Begin toolbar -->
 <div class="toolbar">
@@ -15,6 +20,9 @@ $git_user_query =
 			</a>
 			<a class="button button-secondary" href="https://<?= tohtml($v_domain) ?>" target="_blank" rel="noopener noreferrer">
 				<i class="bi bi-box-arrow-up-right icon-lightblue"></i><?= tohtml(_("Abrir sitio")) ?>
+			</a>
+			<a class="button button-secondary" href="/list/github/">
+				<i class="bi bi-github icon-git"></i><?= tohtml(_("Repositorios GitHub")) ?>
 			</a>
 		</div>
 		<div class="toolbar-buttons">
@@ -50,28 +58,36 @@ $git_user_query =
 		<input type="hidden" name="save" value="save">
 
 		<div class="form-container-wide">
-			<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;" class="u-mb20">
-				<h1 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+			<div class="git-header-bar">
+				<h1 class="git-header-title">
 					<i class="bi bi-github"></i><?= tohtml(_("Integración Git / GitHub")) ?> — <?= tohtml($v_domain) ?>
 				</h1>
 				<?php if ($v_configured) {
-					$status_badge_color = "#22c55e";
+					$status_pill_class = "git-pill--success";
 					$status_label = _("Éxito");
 					if ($v_last_deploy_status === "failed") {
-						$status_badge_color = "#ef4444";
+						$status_pill_class = "git-pill--failed";
 						$status_label = _("Error");
 					} elseif ($v_last_deploy_status === "running") {
-						$status_badge_color = "#f59e0b";
+						$status_pill_class = "git-pill--running";
 						$status_label = _("En progreso");
 					}
 				?>
-					<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-						<span id="git_deploy_status_badge" class="badge" style="font-size: 12px; background: <?= $status_badge_color ?>; color: #fff; padding: 4px 10px; border-radius: 999px;">
-							<?= tohtml($status_label) ?><?= (!empty($v_last_deploy_duration) && $v_last_deploy_status !== "running") ? " (" . tohtml($v_last_deploy_duration) . "s)" : "" ?>
+					<div class="git-status-pills">
+						<span id="git_deploy_status_badge" class="git-pill <?= $status_pill_class ?>">
+							<?php if ($v_last_deploy_status === "running") { ?>
+								<span class="git-pulse-dot"></span>
+							<?php } ?>
+							<span id="git_deploy_status_text"><?= tohtml($status_label) ?><?= (!empty($v_last_deploy_duration) && $v_last_deploy_status !== "running") ? " (" . tohtml($v_last_deploy_duration) . "s)" : "" ?></span>
 						</span>
-						<span class="badge" style="font-size: 12px; background: #2f81f7; color: #fff; padding: 4px 10px; border-radius: 999px;">
-							<i class="bi bi-git u-mr5"></i><?= tohtml($v_branch) ?>
+						<span class="git-pill git-pill--branch">
+							<i class="bi bi-git"></i><?= tohtml($v_branch) ?>
 						</span>
+						<?php if ($v_zero_downtime) { ?>
+							<span class="git-pill git-pill--neutral" title="<?= tohtml(_("Despliegue atómico con releases y rollback")) ?>">
+								<i class="bi bi-shield-check icon-green"></i>Zero-Downtime
+							</span>
+						<?php } ?>
 					</div>
 				<?php } ?>
 			</div>
@@ -80,19 +96,27 @@ $git_user_query =
 
 			<div class="git-workspace-grid">
 				<!-- Left Column: Configuration & Build Pipeline -->
-				<div style="display: flex; flex-direction: column; gap: 18px; min-width: 0;">
+				<div class="git-column">
 
 					<?php if (!empty($v_github_user["CONNECTED"]) && $v_github_user["CONNECTED"] === "yes") { ?>
 						<!-- Selector de Repositorios de GitHub App -->
 						<div class="git-card-accent">
-							<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;" class="u-mb10">
-								<h4 style="margin: 0;"><i class="bi bi-github u-mr5"></i><?= tohtml(_("Importar desde GitHub")) ?> (<?= tohtml($v_github_user["ACCOUNT_LOGIN"] ?? "Conectado") ?>)</h4>
-								<a href="https://github.com/settings/installations/<?= tohtml($v_github_user["INSTALLATION_ID"] ?? "") ?>" target="_blank" rel="noopener noreferrer" style="font-size: 12px;"><?= tohtml(_("Administrar repositorios")) ?></a>
+							<div class="git-card-header" style="margin-bottom: 10px;">
+								<h4 class="git-card-title" style="font-size: 0.95rem;">
+									<i class="bi bi-github"></i><?= tohtml(_("Importar desde GitHub")) ?>
+									<span class="git-pill git-pill--neutral" style="font-size: 11px; padding: 2px 8px;"><?= tohtml($v_github_user["ACCOUNT_LOGIN"] ?? "Conectado") ?></span>
+								</h4>
+								<div style="display: flex; align-items: center; gap: 10px;">
+									<button type="button" id="gh_picker_refresh_btn" class="button button-secondary" style="font-size: 11px; padding: 3px 9px;" onclick="refreshGitHubPicker(this)">
+										<i id="gh_picker_refresh_icon" class="bi bi-arrow-clockwise icon-blue u-mr5"></i><?= tohtml(_("Sincronizar")) ?>
+									</button>
+									<a href="https://github.com/settings/installations/<?= tohtml($v_github_user["INSTALLATION_ID"] ?? "") ?>" target="_blank" rel="noopener noreferrer" style="font-size: 12px;"><?= tohtml(_("Administrar")) ?></a>
+								</div>
 							</div>
-							<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
+							<div class="git-picker-grid">
 								<div>
 									<label for="gh_picker_search" class="form-label" style="font-size: 12px;"><?= tohtml(_("Buscar y seleccionar repositorio")) ?></label>
-									<input type="text" id="gh_picker_search" class="form-control u-mb5" placeholder="<?= tohtml(_("Escribe para filtrar repositorios...")) ?>" oninput="filterGitHubRepoPicker(this.value)" style="font-size: 12px; padding: 5px 10px;">
+									<input type="search" id="gh_picker_search" class="form-control u-mb5" placeholder="<?= tohtml(_("Escribe para filtrar repositorios...")) ?>" oninput="filterGitHubRepoPicker(this.value)" style="font-size: 12px; padding: 6px 10px;">
 									<select id="gh_picker_repo" class="form-select" onchange="onGitHubRepoSelected(this.value)">
 										<option value=""><?= tohtml(_("Cargando repositorios...")) ?></option>
 									</select>
@@ -102,16 +126,19 @@ $git_user_query =
 									<select id="gh_picker_branch" class="form-select" onchange="onGitHubBranchSelected(this.value)">
 										<option value=""><?= tohtml(_("Selecciona primero un repositorio")) ?></option>
 									</select>
+									<small id="gh_picker_hint" class="form-text text-muted" style="display: block; margin-top: 6px; font-size: 11px;"></small>
 								</div>
 							</div>
 						</div>
 						<script>
 							(function() {
 								const ghOwnerParam = <?= json_encode(!empty($owner_name) ? $owner_name : "") ?>;
+								const ghPickerCacheKey = "hst_gh_repos_" + (ghOwnerParam || "self");
 								const currentRepoUrl = <?= json_encode($v_repo) ?>;
 								const currentBranchVal = <?= json_encode($v_branch) ?>;
 								const repoSelect = document.getElementById("gh_picker_repo");
 								const branchSelect = document.getElementById("gh_picker_branch");
+								const pickerHint = document.getElementById("gh_picker_hint");
 								const repoMap = {};
 								let allReposList = [];
 
@@ -137,31 +164,81 @@ $git_user_query =
 									renderRepoOptions(allReposList, query);
 								};
 
-								fetch("/api/github/repos.php" + (ghOwnerParam ? "?user=" + encodeURIComponent(ghOwnerParam) : ""))
-									.then(r => r.json())
-									.then(data => {
-										if (data.status !== "success" || !Array.isArray(data.repositories)) {
-											repoSelect.innerHTML = "<option value=\"\">No se pudieron cargar los repositorios de GitHub</option>";
-											return;
-										}
-										allReposList = data.repositories;
-										allReposList.forEach(r => { repoMap[r.full_name] = r; });
-										const matchedFull = renderRepoOptions(allReposList, "");
-										if (matchedFull) {
-											loadBranchesForRepo(matchedFull, currentBranchVal || repoMap[matchedFull].default_branch);
-										}
-									})
-									.catch(() => {
-										repoSelect.innerHTML = "<option value=\"\">Error al cargar los repositorios de GitHub</option>";
-									});
+								function hydrateRepos(repos, autoLoadBranches) {
+									allReposList = repos;
+									allReposList.forEach(r => { repoMap[r.full_name] = r; });
+									const matchedFull = renderRepoOptions(allReposList, document.getElementById("gh_picker_search")?.value || "");
+									if (autoLoadBranches && matchedFull) {
+										loadBranchesForRepo(matchedFull, currentBranchVal || repoMap[matchedFull].default_branch, false);
+									}
+								}
 
-								function loadBranchesForRepo(fullName, preferBranch) {
+								function fetchRepos(forceRefresh) {
+									const btn = document.getElementById("gh_picker_refresh_btn");
+									const icon = document.getElementById("gh_picker_refresh_icon");
+									if (btn) btn.disabled = true;
+									if (icon) icon.classList.add("git-spin");
+
+									let loadedFromCache = false;
+									if (!forceRefresh) {
+										try {
+											const raw = sessionStorage.getItem(ghPickerCacheKey);
+											if (raw) {
+												const cached = JSON.parse(raw);
+												if (Array.isArray(cached.repositories) && cached.repositories.length) {
+													hydrateRepos(cached.repositories, true);
+													loadedFromCache = true;
+												}
+											}
+										} catch (_) {}
+									}
+
+									const params = [];
+									if (ghOwnerParam) params.push("user=" + encodeURIComponent(ghOwnerParam));
+									if (forceRefresh) params.push("refresh=1");
+									const queryStr = params.length ? "?" + params.join("&") : "";
+
+									fetch("/api/github/repos.php" + queryStr, { credentials: "same-origin" })
+										.then(r => r.json())
+										.then(data => {
+											if (data.status !== "success" || !Array.isArray(data.repositories)) {
+												if (!loadedFromCache) {
+													repoSelect.innerHTML = "<option value=\"\">No se pudieron cargar los repositorios de GitHub</option>";
+												}
+												return;
+											}
+											try {
+												sessionStorage.setItem(ghPickerCacheKey, JSON.stringify({
+													repositories: data.repositories,
+													cached_at: data.cached_at || Math.floor(Date.now() / 1000),
+												}));
+											} catch (_) {}
+											hydrateRepos(data.repositories, !loadedFromCache);
+										})
+										.catch(() => {
+											if (!loadedFromCache) {
+												repoSelect.innerHTML = "<option value=\"\">Error al cargar los repositorios de GitHub</option>";
+											}
+										})
+										.finally(() => {
+											if (btn) btn.disabled = false;
+											if (icon) icon.classList.remove("git-spin");
+										});
+								}
+
+								window.refreshGitHubPicker = function() {
+									fetchRepos(true);
+								};
+
+								function loadBranchesForRepo(fullName, preferBranch, forceRefresh) {
 									branchSelect.innerHTML = "<option value=\"\">Cargando ramas...</option>";
-									const q = "?repo=" + encodeURIComponent(fullName) + (ghOwnerParam ? "&user=" + encodeURIComponent(ghOwnerParam) : "");
-									fetch("/api/github/branches.php" + q)
+									let q = "?repo=" + encodeURIComponent(fullName);
+									if (ghOwnerParam) q += "&user=" + encodeURIComponent(ghOwnerParam);
+									if (forceRefresh) q += "&refresh=1";
+									fetch("/api/github/branches.php" + q, { credentials: "same-origin" })
 										.then(res => res.json())
 										.then(data => {
-											if (data.status !== "success" || !Array.isArray(data.branches)) {
+											if (data.status !== "success" || !Array.isArray(data.branches) || !data.branches.length) {
 												branchSelect.innerHTML = "<option value=\"" + (preferBranch || "main") + "\">" + (preferBranch || "main") + "</option>";
 												return;
 											}
@@ -171,6 +248,9 @@ $git_user_query =
 												bOpts += "<option value=\"" + b.replace(/"/g, "&quot;") + "\"" + sel + ">" + b.replace(/</g, "&lt;") + "</option>";
 											});
 											branchSelect.innerHTML = bOpts;
+										})
+										.catch(() => {
+											branchSelect.innerHTML = "<option value=\"" + (preferBranch || "main") + "\">" + (preferBranch || "main") + "</option>";
 										});
 								}
 
@@ -184,7 +264,10 @@ $git_user_query =
 										authSel.value = "github_app";
 										if (typeof toggleAuthFields === "function") toggleAuthFields("github_app");
 									}
-									loadBranchesForRepo(fullName, r.default_branch || "main");
+									if (pickerHint) {
+										pickerHint.textContent = "Autenticación configurada automáticamente como GitHub App.";
+									}
+									loadBranchesForRepo(fullName, r.default_branch || "main", false);
 								};
 
 								window.onGitHubBranchSelected = function(branch) {
@@ -192,6 +275,8 @@ $git_user_query =
 										document.getElementById("v_branch").value = branch;
 									}
 								};
+
+								fetchRepos(false);
 							})();
 						</script>
 					<?php } elseif (!empty($v_github_connect_url)) { ?>
@@ -205,7 +290,11 @@ $git_user_query =
 
 					<!-- Repository Details Card -->
 					<div class="git-card">
-						<h3 class="u-mb15" style="margin-top: 0;"><i class="bi bi-sliders icon-blue u-mr10"></i><?= tohtml(_("Configuración del Repositorio")) ?></h3>
+						<div class="git-card-header">
+							<h3 class="git-card-title">
+								<i class="bi bi-sliders icon-blue"></i><?= tohtml(_("Configuración del Repositorio")) ?>
+							</h3>
+						</div>
 
 						<div class="u-mb15">
 							<label for="v_repo" class="form-label">
@@ -222,7 +311,7 @@ $git_user_query =
 							>
 						</div>
 
-						<div class="u-mb15" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+						<div class="git-form-grid-2 u-mb15">
 							<div>
 								<label for="v_branch" class="form-label"><?= tohtml(_("Rama (Branch)")) ?></label>
 								<input
@@ -262,8 +351,10 @@ $git_user_query =
 						<!-- SSH Deploy Key Section -->
 						<div id="ssh_key_section" class="u-mb15" style="<?= $v_auth_type === "ssh" ? "" : "display: none;" ?>">
 							<div class="git-card-accent">
-								<h4 class="u-mb10"><i class="bi bi-key icon-blue u-mr10"></i><?= tohtml(_("Llave SSH (Deploy Key)")) ?></h4>
-								<p class="u-mb10" style="font-size: 13px;">
+								<h4 class="git-card-title u-mb10" style="font-size: 0.92rem;">
+									<i class="bi bi-key icon-blue"></i><?= tohtml(_("Llave SSH (Deploy Key)")) ?>
+								</h4>
+								<p class="u-mb10" style="font-size: 12.5px;">
 									<?= tohtml(_("Copia esta clave pública y agrégala en GitHub:")) ?><br>
 									<strong>GitHub -> Tu Repositorio -> Settings -> Deploy keys -> Add deploy key</strong>
 								</p>
@@ -278,7 +369,7 @@ $git_user_query =
 									<button
 										type="button"
 										class="button button-secondary"
-										style="position: absolute; right: 10px; bottom: 10px;"
+										style="position: absolute; right: 10px; bottom: 10px; font-size: 12px;"
 										onclick="copyDeployKey()"
 									>
 										<i class="bi bi-copy u-mr5"></i><span id="copy_btn_text"><?= tohtml(_("Copiar Clave")) ?></span>
@@ -306,56 +397,60 @@ $git_user_query =
 						</div>
 
 						<!-- Auto deploy & Zero-Downtime toggles -->
-						<div class="form-check u-mb10">
-							<input
-								type="checkbox"
-								class="form-check-input"
-								name="v_auto_deploy"
-								id="v_auto_deploy"
-								<?= $v_auto_deploy ? "checked" : "" ?>
-							>
-							<label for="v_auto_deploy" class="form-check-label">
-								<?= tohtml(_("Permitir despliegue automático al recibir Webhook")) ?>
+						<div class="git-toggle-list">
+							<label class="git-toggle-card" for="v_auto_deploy">
+								<input
+									type="checkbox"
+									class="form-check-input"
+									name="v_auto_deploy"
+									id="v_auto_deploy"
+									<?= $v_auto_deploy ? "checked" : "" ?>
+								>
+								<span>
+									<span class="git-toggle-title"><?= tohtml(_("Despliegue automático por Webhook")) ?></span>
+									<span class="git-toggle-desc"><?= tohtml(_("Actualiza y compila este dominio automáticamente en cada push a la rama configurada.")) ?></span>
+								</span>
 							</label>
-						</div>
 
-						<div class="form-check">
-							<input
-								type="checkbox"
-								class="form-check-input"
-								name="v_zero_downtime"
-								id="v_zero_downtime"
-								<?= $v_zero_downtime ? "checked" : "" ?>
-							>
-							<label for="v_zero_downtime" class="form-check-label">
-								<?= tohtml(_("Activar despliegue Zero-Downtime (releases + symlink atómico y rollback)")) ?>
+							<label class="git-toggle-card" for="v_zero_downtime">
+								<input
+									type="checkbox"
+									class="form-check-input"
+									name="v_zero_downtime"
+									id="v_zero_downtime"
+									<?= $v_zero_downtime ? "checked" : "" ?>
+								>
+								<span>
+									<span class="git-toggle-title"><?= tohtml(_("Despliegue Zero-Downtime")) ?></span>
+									<span class="git-toggle-desc"><?= tohtml(_("Construye en una carpeta de release independiente, cambia el symlink de forma atómica y habilita rollback rápido.")) ?></span>
+								</span>
 							</label>
 						</div>
 					</div>
 
 					<!-- Build Pipeline Card -->
 					<div class="git-card">
-						<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 6px;">
-							<label for="v_post_deploy" class="form-label" style="margin-bottom: 0; font-weight: 600;">
-								<i class="bi bi-terminal icon-green u-mr5"></i><?= tohtml(_("Comandos de Construcción (Build Pipeline)")) ?>
+						<div class="git-card-header" style="margin-bottom: 10px;">
+							<label for="v_post_deploy" class="git-card-title" style="cursor: pointer;">
+								<i class="bi bi-terminal icon-green"></i><?= tohtml(_("Comandos de Construcción (Build Pipeline)")) ?>
 							</label>
-							<div style="display: flex; gap: 6px; flex-wrap: wrap;">
-								<button type="button" class="button button-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="applyLaravelPreset('full')">
+							<div class="git-presets-bar">
+								<button type="button" class="button button-secondary git-preset-btn" onclick="applyLaravelPreset('full', this)">
 									<i class="bi bi-box u-mr5" style="color: #f55247;"></i><?= tohtml(_("Laravel Full")) ?>
 								</button>
-								<button type="button" class="button button-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="applyLaravelPreset('api')">
+								<button type="button" class="button button-secondary git-preset-btn" onclick="applyLaravelPreset('api', this)">
 									<i class="bi bi-box u-mr5" style="color: #f55247;"></i><?= tohtml(_("Laravel API")) ?>
 								</button>
-								<button type="button" class="button button-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="applyLaravelPreset('node')">
+								<button type="button" class="button button-secondary git-preset-btn" onclick="applyLaravelPreset('node', this)">
 									<i class="bi bi-filetype-js icon-yellow u-mr5"></i><?= tohtml(_("Node / PNPM")) ?>
 								</button>
-								<button type="button" class="button button-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="applyLaravelPreset('symfony')">
+								<button type="button" class="button button-secondary git-preset-btn" onclick="applyLaravelPreset('symfony', this)">
 									<i class="bi bi-box icon-purple u-mr5"></i><?= tohtml(_("Symfony")) ?>
 								</button>
-								<button type="button" class="button button-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="applyLaravelPreset('composer')">
+								<button type="button" class="button button-secondary git-preset-btn" onclick="applyLaravelPreset('composer', this)">
 									<i class="bi bi-terminal icon-blue u-mr5"></i><?= tohtml(_("Composer")) ?>
 								</button>
-								<button type="button" class="button button-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="applyLaravelPreset('clear')">
+								<button type="button" class="button button-secondary git-preset-btn" onclick="applyLaravelPreset('clear', this)">
 									<i class="bi bi-eraser u-mr5"></i><?= tohtml(_("Limpiar")) ?>
 								</button>
 							</div>
@@ -365,7 +460,7 @@ $git_user_query =
 							name="v_post_deploy"
 							id="v_post_deploy"
 							rows="6"
-							style="font-family: monospace; font-size: 12px; line-height: 1.5; tab-size: 4;"
+							style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; line-height: 1.5; tab-size: 4;"
 							placeholder="composer install --no-dev --prefer-dist --optimize-autoloader&#10;pnpm install --frozen-lockfile && pnpm run build&#10;php artisan storage:link&#10;php artisan optimize:clear&#10;php artisan config:cache"
 						><?= tohtml($v_post_deploy) ?></textarea>
 						<small class="form-text text-muted">
@@ -375,26 +470,52 @@ $git_user_query =
 				</div>
 
 				<!-- Right Column: Status, Rollback, Live Logs & Webhook -->
-				<div style="display: flex; flex-direction: column; gap: 18px; min-width: 0;">
+				<div class="git-column">
 
 					<?php if ($v_configured) { ?>
 						<!-- Connected Status & Rollback Card -->
 						<div class="git-card">
-							<h3 class="u-mb10" style="margin-top: 0; display: flex; align-items: center; gap: 8px;">
-								<i class="bi bi-check-circle icon-green"></i><?= tohtml(_("Repositorio Conectado")) ?>
-							</h3>
-							<div style="font-size: 13px; line-height: 1.7; word-break: break-word;">
-								<div><strong><?= tohtml(_("Repositorio")) ?>:</strong> <code><?= tohtml($v_repo) ?></code></div>
-								<div><strong><?= tohtml(_("Último commit")) ?>:</strong> <code><?= tohtml($v_last_commit) ?></code> — <?= tohtml($v_last_commit_msg) ?></div>
-								<div><strong><?= tohtml(_("Autor y fecha")) ?>:</strong> <?= tohtml($v_last_commit_author) ?> (<?= tohtml($v_last_commit_date) ?>)</div>
+							<div class="git-card-header" style="margin-bottom: 12px;">
+								<h3 class="git-card-title">
+									<i class="bi bi-check-circle icon-green"></i><?= tohtml(_("Estado del Despliegue")) ?>
+								</h3>
+								<?php if (!empty($repo_web_url)) { ?>
+									<a href="<?= tohtml($repo_web_url) ?>" target="_blank" rel="noopener noreferrer" class="button button-secondary" style="font-size: 11px; padding: 3px 9px;">
+										<i class="bi bi-box-arrow-up-right icon-lightblue u-mr5"></i><?= tohtml(_("Ver en GitHub")) ?>
+									</a>
+								<?php } ?>
+							</div>
+							<div class="git-meta-grid">
+								<div class="git-meta-item is-full">
+									<span class="git-meta-label"><?= tohtml(_("Repositorio")) ?></span>
+									<div class="git-meta-value"><code><?= tohtml($v_repo) ?></code></div>
+								</div>
+								<div class="git-meta-item is-full">
+									<span class="git-meta-label"><?= tohtml(_("Último commit")) ?></span>
+									<div class="git-meta-value">
+										<code id="git_meta_commit"><?= tohtml($v_last_commit ?: "-") ?></code>
+										<span id="git_meta_commit_msg"><?= !empty($v_last_commit_msg) ? " — " . tohtml($v_last_commit_msg) : "" ?></span>
+									</div>
+								</div>
+								<div class="git-meta-item">
+									<span class="git-meta-label"><?= tohtml(_("Autor")) ?></span>
+									<div class="git-meta-value" id="git_meta_author"><?= tohtml($v_last_commit_author ?: "-") ?></div>
+								</div>
+								<div class="git-meta-item">
+									<span class="git-meta-label"><?= tohtml(_("Fecha")) ?></span>
+									<div class="git-meta-value" id="git_meta_date"><?= tohtml($v_last_commit_date ?: "-") ?></div>
+								</div>
 								<?php if ($v_zero_downtime && !empty($v_current_release)) { ?>
-									<div><strong><?= tohtml(_("Release activa")) ?>:</strong> <code><?= tohtml($v_current_release) ?></code></div>
+									<div class="git-meta-item is-full">
+										<span class="git-meta-label"><?= tohtml(_("Release activa")) ?></span>
+										<div class="git-meta-value"><code id="git_meta_release"><?= tohtml($v_current_release) ?></code></div>
+									</div>
 								<?php } ?>
 							</div>
 							<?php if ($v_zero_downtime && count($v_releases) > 1) { ?>
 								<div class="u-mt15" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid rgba(128, 128, 128, 0.2);">
 									<label for="rollback_release_select" style="font-size: 12px; font-weight: 600; margin: 0;"><?= tohtml(_("Rollback")) ?>:</label>
-									<select id="rollback_release_select" class="form-select" style="max-width: 240px; font-size: 12px; padding: 4px 8px;">
+									<select id="rollback_release_select" class="form-select" style="flex: 1; min-width: 160px; max-width: 240px; font-size: 12px; padding: 4px 8px;">
 										<?php foreach ($v_releases as $rel) { ?>
 											<?php if ($rel === $v_current_release) continue; ?>
 											<option value="<?= tohtml($rel) ?>"><?= tohtml($rel) ?></option>
@@ -419,12 +540,16 @@ $git_user_query =
 									<i class="bi bi-github icon-lightblue u-mr5"></i><?= tohtml(_("Webhook Log")) ?>
 								</button>
 							</div>
-							<div style="display: flex; gap: 6px; align-items: center;">
+							<div class="git-terminal-actions">
+								<span id="git_log_updated_at" class="git-terminal-meta"></span>
+								<button type="button" class="button button-secondary" style="font-size: 11px; padding: 3px 8px;" onclick="toggleTerminalExpand(this)" title="<?= tohtml(_("Expandir o contraer terminal")) ?>">
+									<i class="bi bi-arrows-expand"></i>
+								</button>
 								<button type="button" class="button button-secondary" style="font-size: 11px; padding: 3px 8px;" onclick="copyActiveLog(this)">
 									<i class="bi bi-copy u-mr5"></i><?= tohtml(_("Copiar")) ?>
 								</button>
 								<button type="button" class="button button-secondary" style="font-size: 11px; padding: 3px 8px;" onclick="refreshGitLogs(this)">
-									<i class="bi bi-arrow-clockwise icon-blue u-mr5"></i><?= tohtml(_("Refrescar")) ?>
+									<i id="git_log_refresh_icon" class="bi bi-arrow-clockwise icon-blue u-mr5"></i><?= tohtml(_("Refrescar")) ?>
 								</button>
 							</div>
 						</div>
@@ -435,9 +560,13 @@ $git_user_query =
 					<?php if ($v_configured && !empty($v_webhook_secret)) { ?>
 						<!-- Webhook Integration Card -->
 						<div class="git-card">
-							<h4 class="u-mb10" style="margin-top: 0;"><i class="bi bi-lightning icon-orange u-mr10"></i><?= tohtml(_("Despliegue Automático (Webhooks)")) ?></h4>
+							<div class="git-card-header" style="margin-bottom: 10px;">
+								<h4 class="git-card-title" style="font-size: 0.95rem;">
+									<i class="bi bi-lightning icon-orange"></i><?= tohtml(_("Despliegue Automático (Webhooks)")) ?>
+								</h4>
+							</div>
 							<?php if ($v_auth_type === "github_app") { ?>
-								<p style="font-size: 13px; margin: 0;">
+								<p style="font-size: 13px; margin: 0; line-height: 1.5;">
 									<i class="bi bi-check-circle icon-green u-mr5"></i>
 									<?= tohtml(_("El webhook es administrado automáticamente por tu GitHub App. Cada push a la rama configurada desplegará este dominio sin configuración manual.")) ?>
 								</p>
@@ -448,9 +577,9 @@ $git_user_query =
 								</p>
 								<div class="u-mb10">
 									<label class="form-label" style="font-size: 12px;"><?= tohtml(_("Payload URL (recomendada):")) ?></label>
-									<div style="display: flex; gap: 8px;">
+									<div class="git-input-group">
 										<input type="text" class="form-control" id="webhook_url_input" value="<?= tohtml($v_webhook_url_clean) ?>" readonly style="font-family: monospace; font-size: 12px;">
-										<button type="button" class="button button-secondary" id="copy_webhook_btn" onclick="copyWebhookUrl()">
+										<button type="button" class="button button-secondary" id="copy_webhook_btn" onclick="copyTextById('webhook_url_input', 'copy_webhook_text', 'Copiar')">
 											<i class="bi bi-copy u-mr5"></i><span id="copy_webhook_text"><?= tohtml(_("Copiar")) ?></span>
 										</button>
 									</div>
@@ -458,19 +587,23 @@ $git_user_query =
 								<div class="u-mb10" style="font-size: 12px;">
 									<strong>Content type:</strong> <code>application/json</code>
 								</div>
-								<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px;">
-									<div>
-										<strong>Secret:</strong> <code><?= tohtml($v_webhook_secret) ?></code>
+								<div class="u-mb10">
+									<label class="form-label" style="font-size: 12px;"><?= tohtml(_("Secret:")) ?></label>
+									<div class="git-input-group">
+										<input type="text" class="form-control" id="webhook_secret_input" value="<?= tohtml($v_webhook_secret) ?>" readonly style="font-family: monospace; font-size: 12px;">
+										<button type="button" class="button button-secondary" onclick="copyTextById('webhook_secret_input', 'copy_secret_text', 'Copiar')">
+											<i class="bi bi-copy u-mr5"></i><span id="copy_secret_text"><?= tohtml(_("Copiar")) ?></span>
+										</button>
+										<a
+											href="/edit/git/?<?= tohtml(http_build_query(["domain" => $v_domain, "action" => "rotate_secret", "token" => $_SESSION["token"]] + $git_user_query)) ?>"
+											class="button button-secondary js-confirm-action"
+											style="font-size: 12px; white-space: nowrap;"
+											data-confirm-title="<?= tohtml(_("Rotar Secreto del Webhook")) ?>"
+											data-confirm-message="<?= tohtml(_("¿Regenerar el secreto del webhook? Deberás actualizarlo en GitHub/GitLab.")) ?>"
+										>
+											<i class="bi bi-key icon-orange u-mr5"></i><?= tohtml(_("Rotar")) ?>
+										</a>
 									</div>
-									<a
-										href="/edit/git/?<?= tohtml(http_build_query(["domain" => $v_domain, "action" => "rotate_secret", "token" => $_SESSION["token"]] + $git_user_query)) ?>"
-										class="button button-secondary js-confirm-action"
-										style="font-size: 11px; padding: 3px 8px;"
-										data-confirm-title="<?= tohtml(_("Rotar Secreto del Webhook")) ?>"
-										data-confirm-message="<?= tohtml(_("¿Regenerar el secreto del webhook? Deberás actualizarlo en GitHub/GitLab.")) ?>"
-									>
-										<i class="bi bi-key icon-orange u-mr5"></i><?= tohtml(_("Rotar Secreto")) ?>
-									</a>
 								</div>
 								<details class="u-mt10" style="font-size: 12px; opacity: 0.85;">
 									<summary style="cursor: pointer;"><?= tohtml(_("URL alternativa con secreto en Query String")) ?></summary>
@@ -557,6 +690,17 @@ function switchLogTab(tab) {
 	}
 }
 
+function toggleTerminalExpand(btn) {
+	var buildPre = document.getElementById("build_log_content");
+	var whPre = document.getElementById("github_log_content");
+	var expanded = buildPre.classList.toggle("is-expanded");
+	if (whPre) whPre.classList.toggle("is-expanded", expanded);
+	var icon = btn.querySelector("i");
+	if (icon) {
+		icon.className = expanded ? "bi bi-arrows-collapse" : "bi bi-arrows-expand";
+	}
+}
+
 function copyActiveLog(btn) {
 	var el = document.getElementById(_activeLogTab === "webhook" ? "github_log_content" : "build_log_content");
 	if (!el) return;
@@ -609,24 +753,19 @@ function toggleAuthFields(val) {
 }
 
 function copyDeployKey() {
-	var copyText = document.getElementById("deploy_key_text");
-	copyText.select();
-	copyText.setSelectionRange(0, 99999);
-	navigator.clipboard.writeText(copyText.value);
-	var btnText = document.getElementById("copy_btn_text");
-	btnText.innerText = "Copiado!";
-	setTimeout(function() { btnText.innerText = "Copiar Clave"; }, 2000);
+	copyTextById("deploy_key_text", "copy_btn_text", "Copiar Clave");
 }
 
-function copyWebhookUrl() {
-	var copyUrl = document.getElementById("webhook_url_input");
-	copyUrl.select();
-	copyUrl.setSelectionRange(0, 99999);
-	navigator.clipboard.writeText(copyUrl.value);
-	var btnText = document.getElementById("copy_webhook_text");
+function copyTextById(inputId, labelId, defaultLabel) {
+	var input = document.getElementById(inputId);
+	if (!input) return;
+	input.select();
+	if (input.setSelectionRange) input.setSelectionRange(0, 99999);
+	navigator.clipboard.writeText(input.value);
+	var btnText = document.getElementById(labelId);
 	if (btnText) {
-		btnText.innerText = "Copiado!";
-		setTimeout(function() { btnText.innerText = "Copiar"; }, 2000);
+		btnText.innerText = "Copiado";
+		setTimeout(function() { btnText.innerText = defaultLabel; }, 2000);
 	}
 }
 
@@ -643,21 +782,24 @@ var _gitLogPollTimer = null;
 function updateDeployStatusBadge(status, duration) {
 	var badge = document.getElementById("git_deploy_status_badge");
 	if (!badge) return;
+	badge.classList.remove("git-pill--success", "git-pill--failed", "git-pill--running");
 	if (status === "failed") {
-		badge.style.background = "#ef4444";
-		badge.textContent = "Error" + (duration ? " (" + duration + "s)" : "");
+		badge.classList.add("git-pill--failed");
+		badge.innerHTML = "<span id=\"git_deploy_status_text\">Error" + (duration ? " (" + duration + "s)" : "") + "</span>";
 	} else if (status === "running") {
-		badge.style.background = "#f59e0b";
-		badge.textContent = "En progreso";
+		badge.classList.add("git-pill--running");
+		badge.innerHTML = "<span class=\"git-pulse-dot\"></span><span id=\"git_deploy_status_text\">En progreso</span>";
 	} else {
-		badge.style.background = "#22c55e";
-		badge.textContent = "Éxito" + (duration ? " (" + duration + "s)" : "");
+		badge.classList.add("git-pill--success");
+		badge.innerHTML = "<span id=\"git_deploy_status_text\">Éxito" + (duration ? " (" + duration + "s)" : "") + "</span>";
 	}
 }
 
 function refreshGitLogs(btn) {
 	var fetchUrl = "/edit/git/?<?= http_build_query(["domain" => $v_domain, "action" => "fetch_logs", "token" => $_SESSION["token"]] + $git_user_query) ?>";
+	var refreshIcon = document.getElementById("git_log_refresh_icon");
 	if (btn) btn.disabled = true;
+	if (refreshIcon) refreshIcon.classList.add("git-spin");
 	fetch(fetchUrl, { credentials: "same-origin" })
 		.then(function (res) {
 			if (!res.ok) throw new Error("HTTP " + res.status);
@@ -674,6 +816,26 @@ function refreshGitLogs(btn) {
 				buildEl.textContent = data.build_log;
 				buildEl.scrollTop = buildEl.scrollHeight;
 			}
+			if (data.last_commit) {
+				var cEl = document.getElementById("git_meta_commit");
+				if (cEl) cEl.textContent = data.last_commit;
+			}
+			if (data.last_commit_msg) {
+				var mEl = document.getElementById("git_meta_commit_msg");
+				if (mEl) mEl.textContent = " — " + data.last_commit_msg;
+			}
+			if (data.last_commit_author) {
+				var aEl = document.getElementById("git_meta_author");
+				if (aEl) aEl.textContent = data.last_commit_author;
+			}
+			if (data.last_commit_date) {
+				var dEl = document.getElementById("git_meta_date");
+				if (dEl) dEl.textContent = data.last_commit_date;
+			}
+			var updEl = document.getElementById("git_log_updated_at");
+			if (updEl && data.updated_at) {
+				updEl.innerHTML = (data.deploy_status === "running" ? "<span class=\"git-pulse-dot\" style=\"color:#f59e0b;\"></span>" : "") + data.updated_at;
+			}
 			if (data.deploy_status) {
 				updateDeployStatusBadge(data.deploy_status, data.deploy_duration);
 				if (data.deploy_status !== "running" && _gitLogPollTimer) {
@@ -687,6 +849,7 @@ function refreshGitLogs(btn) {
 		})
 		.finally(function () {
 			if (btn) btn.disabled = false;
+			if (refreshIcon) refreshIcon.classList.remove("git-spin");
 		});
 }
 
@@ -702,8 +865,14 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 });
 
-function applyLaravelPreset(type) {
+function applyLaravelPreset(type, btn) {
 	var textarea = document.getElementById("v_post_deploy");
+	document.querySelectorAll(".git-preset-btn").forEach(function (el) {
+		el.classList.remove("is-selected");
+	});
+	if (btn && type !== "clear") {
+		btn.classList.add("is-selected");
+	}
 	if (type === "full") {
 		textarea.value = "# 1. Dependencias PHP con Composer\ncomposer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --ignore-platform-req=php\n\n# 2. Compilar assets de frontend con PNPM\nif [ -f package.json ]; then\n    pnpm approve-builds --all 2>/dev/null || true\n    pnpm install\n    pnpm rebuild 2>/dev/null || true\n    pnpm run build\nfi\n\n# 3. Enlace simbolico y optimizacion de Laravel\nphp artisan storage:link\nphp artisan optimize:clear\nphp artisan config:cache\nphp artisan route:cache\nphp artisan view:cache";
 	} else if (type === "api") {

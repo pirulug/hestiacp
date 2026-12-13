@@ -113,17 +113,40 @@ $action = $_GET["action"] ?? ($_GET["amp;action"] ?? "");
 // Lightweight AJAX log refresh endpoint
 if ($action === "fetch_logs") {
 	verify_csrf($_GET);
+	$owner = !empty($user_plain) ? $user_plain : $_SESSION["user"];
+	session_write_close();
 	while (ob_get_level() > 0) {
 		ob_end_clean();
 	}
 	header("Content-Type: application/json; charset=utf-8");
-	$owner = !empty($user_plain) ? $user_plain : $_SESSION["user"];
 	if (!preg_match("/^[a-zA-Z0-9_-]+$/", $owner) || !preg_match("/^[a-zA-Z0-9.-]+$/", $v_domain) || str_contains($v_domain, "..")) {
 		http_response_code(400);
 		echo json_encode(["status" => "error"]);
 		exit();
 	}
 	$log_base = "/home/" . $owner . "/web/" . $v_domain . "/log";
+	$git_conf = "/usr/local/hestia/data/users/" . $owner . "/git.conf";
+	$core_bin = HESTIA_DIR_BIN . "hestia-core";
+
+	// Fast path: single Rust call reads git.conf metadata + both log tails
+	if (is_executable($core_bin)) {
+		$cmd = quoteshellarg($core_bin) . " git-logs-json " .
+			quoteshellarg($git_conf) . " " .
+			quoteshellarg($v_domain) . " " .
+			quoteshellarg($log_base);
+		$rust_out = [];
+		$rust_ret = 0;
+		exec($cmd, $rust_out, $rust_ret);
+		if ($rust_ret === 0 && !empty($rust_out)) {
+			$decoded = json_decode(implode("", $rust_out), true);
+			if (is_array($decoded)) {
+				$decoded["updated_at"] = date("H:i:s");
+				echo json_encode($decoded);
+				exit();
+			}
+		}
+	}
+
 	$build_log_path = $log_base . "/git_build.log";
 	$webhook_log_path = $log_base . "/git_webhook.log";
 
@@ -137,6 +160,10 @@ if ($action === "fetch_logs") {
 		"github_log" => hestia_read_log_tail($webhook_log_path, $log_base),
 		"deploy_status" => $st_info["LAST_DEPLOY_STATUS"] ?? "success",
 		"deploy_duration" => $st_info["LAST_DEPLOY_DURATION"] ?? "0",
+		"last_commit" => $st_info["LAST_COMMIT"] ?? "",
+		"last_commit_msg" => $st_info["LAST_COMMIT_MSG"] ?? "",
+		"last_commit_author" => $st_info["LAST_COMMIT_AUTHOR"] ?? "",
+		"last_commit_date" => $st_info["LAST_COMMIT_DATE"] ?? "",
 		"updated_at" => date("H:i:s"),
 	]);
 	exit();
