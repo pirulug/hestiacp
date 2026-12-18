@@ -56,3 +56,5 @@ src/rust/*/target/
 bin/hestia-core
 
 .vpn_rust
+.tmp
+.docker
