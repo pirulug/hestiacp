@@ -179,7 +179,10 @@ class ServerController extends BaseController
 		}
 
 		if ($configPath !== "") {
-			$openRes = $this->cmd->run("v-open-fs-config", [$configPath]);
+			$configParts = preg_split("/\s+/", trim($configPath));
+			$singleConfigPath = is_array($configParts) && !empty($configParts[0]) ? $configParts[0] : trim($configPath);
+			$vars["v_config_path"] = $singleConfigPath;
+			$openRes = $this->cmd->run("v-open-fs-config", [$singleConfigPath]);
 			$vars["v_config"] = implode("\n", $openRes["output"]);
 		} else {
 			$vars["v_config"] = "";
