@@ -251,6 +251,104 @@ function check_return_code_redirect($return_var, $output, $location) {
 	}
 }
 
+function resolve_view_page(string $templateDir, string $page): string {
+	$direct = $templateDir . "pages/" . $page . ".php";
+	if (is_file($direct)) {
+		return $direct;
+	}
+
+	static $pageMap = [
+		"add_user" => "user",
+		"edit_user" => "user",
+		"list_user" => "user",
+		"add_key" => "user",
+		"list_key" => "user",
+		"add_access_key" => "user",
+		"list_access_key" => "user",
+		"list_access_keys" => "user",
+		"list_log" => "user",
+		"list_log_auth" => "user",
+		"list_stats" => "user",
+		"add_web" => "web",
+		"edit_web" => "web",
+		"list_web" => "web",
+		"list_weblog" => "web",
+		"generate_ssl" => "web",
+		"list_ssl" => "web",
+		"list_webapps" => "web",
+		"setup_webapp" => "web",
+		"edit_web_git" => "git",
+		"list_github" => "git",
+		"add_db" => "db",
+		"edit_db" => "db",
+		"list_db" => "db",
+		"add_dns" => "dns",
+		"edit_dns" => "dns",
+		"list_dns" => "dns",
+		"add_dns_rec" => "dns",
+		"edit_dns_rec" => "dns",
+		"list_dns_rec" => "dns",
+		"list_dns_public" => "dns",
+		"add_mail" => "mail",
+		"edit_mail" => "mail",
+		"list_mail" => "mail",
+		"add_mail_acc" => "mail",
+		"edit_mail_acc" => "mail",
+		"list_mail_acc" => "mail",
+		"list_mail_dns" => "mail",
+		"add_cron" => "cron",
+		"edit_cron" => "cron",
+		"list_cron" => "cron",
+		"list_backup" => "backup",
+		"list_backup_detail" => "backup",
+		"list_backup_exclusions" => "backup",
+		"edit_backup_exclusions" => "backup",
+		"list_backup_incremental" => "backup",
+		"list_backup_detail_incremental" => "backup",
+		"list_files_incremental" => "backup",
+		"edit_server" => "server",
+		"edit_server_bind9" => "server",
+		"edit_server_dovecot" => "server",
+		"edit_server_httpd" => "server",
+		"edit_server_mysql" => "server",
+		"edit_server_nginx" => "server",
+		"edit_server_pgsql" => "server",
+		"edit_server_php" => "server",
+		"edit_server_service" => "server",
+		"edit_whitelabel" => "server",
+		"list_services" => "server",
+		"list_server_info" => "server",
+		"list_server_preview" => "server",
+		"list_rrd" => "server",
+		"list_terminal" => "server",
+		"list_updates" => "server",
+		"debug_panel" => "server",
+		"add_firewall" => "firewall",
+		"edit_firewall" => "firewall",
+		"list_firewall" => "firewall",
+		"add_firewall_banlist" => "firewall",
+		"list_firewall_banlist" => "firewall",
+		"add_firewall_ipset" => "firewall",
+		"list_firewall_ipset" => "firewall",
+		"add_ip" => "ip",
+		"edit_ip" => "ip",
+		"list_ip" => "ip",
+		"add_package" => "package",
+		"edit_package" => "package",
+		"list_packages" => "package",
+		"add_vpn" => "vpn",
+		"edit_vpn" => "vpn",
+		"list_vpn" => "vpn",
+		"list_search" => "search",
+	];
+
+	if (isset($pageMap[$page])) {
+		return $templateDir . "pages/" . $pageMap[$page] . "/" . $page . ".php";
+	}
+
+	return $direct;
+}
+
 function render_page($user, $TAB, $page) {
 	$__template_dir = dirname(__DIR__) . "/views/";
 
@@ -265,7 +363,7 @@ function render_page($user, $TAB, $page) {
 	$panel = top_panel(empty($_SESSION["look"]) ? $_SESSION["user"] : $_SESSION["look"], $TAB);
 
 	// Body
-	include $__template_dir . "pages/" . $page . ".php";
+	include resolve_view_page($__template_dir, $page);
 
 	// Footer
 	include $__template_dir . "footer.php";

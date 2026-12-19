@@ -14,7 +14,7 @@ if ($_GET["type"] == "error") {
 	$type = "error";
 }
 // Header
-include $_SERVER["DOCUMENT_ROOT"] . "/views/pages/list_weblog.php";
+include $_SERVER["DOCUMENT_ROOT"] . "/views/pages/web/list_weblog.php";
 
 exec(HESTIA_CMD . "v-list-web-domain-" . $type . "log $user " . $v_domain, $output, $return_var);
 

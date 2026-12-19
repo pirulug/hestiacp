@@ -22,7 +22,7 @@
 	<?php require $_SERVER["HESTIA"] . "/web/views/includes/jump-to-top-link.php"; ?>
 
 	<?php if ($_SESSION["DEBUG_MODE"] == "true") {
-		require $_SERVER["HESTIA"] . "/web/views/pages/debug_panel.php";
+		require $_SERVER["HESTIA"] . "/web/views/pages/server/debug_panel.php";
 	} ?>
 
 </body>

@@ -195,7 +195,7 @@ class ServerController extends BaseController
 	{
 		$GLOBALS["TAB"] = $tab;
 		$TAB = $tab;
-		include $_SERVER["DOCUMENT_ROOT"] . "/views/pages/list_server_info.php";
+		include $_SERVER["DOCUMENT_ROOT"] . "/views/pages/server/list_server_info.php";
 
 		$res = $this->cmd->run($binary);
 		if (!$onlyOnZero || $res["code"] === 0) {
