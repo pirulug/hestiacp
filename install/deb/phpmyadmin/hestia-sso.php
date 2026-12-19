@@ -39,7 +39,7 @@ class Hestia_API {
 		if ($answer === false) {
 			trigger_error("cURL error connecting to Hestia API: " . curl_error($curl), E_USER_WARNING);
 		}
-		curl_close($curl);
+		unset($curl);
 		return $answer;
 	}
 
@@ -55,7 +55,7 @@ class Hestia_API {
 			"arg4" => $host,
 		];
 		$request = $this->request($post_request);
-		$json = json_decode($request);
+		$json = json_decode((string) $request);
 		if (json_last_error() === JSON_ERROR_NONE && !empty($json->login->user) && !empty($json->login->password)) {
 			return $json;
 		} else {
@@ -174,18 +174,38 @@ function verify_token($database, $user, $api, $time, $host, $token) {
 	session_invalid();
 }
 
-/* Need to have cookie visible from parent directory */
-session_set_cookie_params(0, "/", "", true, true);
+/* Need to have cookie visible from parent directory (PHP 8.6 strict session & SameSite compatible) */
+$is_https = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off")
+	|| (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https")
+	|| ((int) ($_SERVER["SERVER_PORT"] ?? 80) === 443);
+$cookie_opts = [
+	"lifetime" => 0,
+	"path" => "/",
+	"domain" => "",
+	"secure" => $is_https,
+	"httponly" => true,
+	"samesite" => "Lax",
+];
+session_set_cookie_params($cookie_opts);
 /* Create signon session */
 $session_name = "SignonSession";
 session_name($session_name);
 @session_start();
 
 function session_invalid() {
-	global $session_name;
+	global $session_name, $is_https;
 	//delete all current sessions
-	session_destroy();
-	setcookie($session_name, "", time() - 3600, "/");
+	if (session_status() === PHP_SESSION_ACTIVE) {
+		session_destroy();
+	}
+	setcookie($session_name, "", [
+		"expires" => time() - 3600,
+		"path" => "/",
+		"domain" => "",
+		"secure" => $is_https,
+		"httponly" => true,
+		"samesite" => "Lax",
+	]);
 	header("Location: " . dirname($_SERVER["PHP_SELF"]) . "/index.php");
 	die();
 }
@@ -223,20 +243,26 @@ function find_pma_server_id($host) {
 $api = new Hestia_API();
 if (!empty($_GET)) {
 	if (isset($_GET["logout"])) {
-		$api->delete_temp_user(
-			$_SESSION["HESTIA_sso_database"],
-			$_SESSION["HESTIA_sso_user"],
-			$_SESSION["PMA_single_signon_user"],
-			$_SESSION["HESTIA_sso_host"],
-		);
+		if (
+			!empty($_SESSION["HESTIA_sso_database"]) &&
+			!empty($_SESSION["HESTIA_sso_user"]) &&
+			!empty($_SESSION["PMA_single_signon_user"])
+		) {
+			$api->delete_temp_user(
+				(string) $_SESSION["HESTIA_sso_database"],
+				(string) $_SESSION["HESTIA_sso_user"],
+				(string) $_SESSION["PMA_single_signon_user"],
+				(string) ($_SESSION["HESTIA_sso_host"] ?? "localhost"),
+			);
+		}
 		//remove session
 		session_invalid();
 	} else {
 		if (isset($_GET["user"]) && isset($_GET["hestia_token"])) {
-			$database = $_GET["database"];
-			$user = $_GET["user"];
-			$host = !empty($_GET["host"]) ? $_GET["host"] : "localhost";
-			$token = $_GET["hestia_token"];
+			$database = (string) ($_GET["database"] ?? "");
+			$user = (string) $_GET["user"];
+			$host = !empty($_GET["host"]) ? (string) $_GET["host"] : "localhost";
+			$token = (string) $_GET["hestia_token"];
 			// A plain Unix timestamp: digits only and short. Rejecting long
 			// values also stops "exp" being used to pad the signed message.
 			if (
@@ -266,7 +292,14 @@ if (!empty($_GET)) {
 					$server_id = find_pma_server_id($host);
 
 					@session_write_close();
-					setcookie($session_name, $id, 0, "/");
+					setcookie($session_name, $id, [
+						"expires" => 0,
+						"path" => "/",
+						"domain" => "",
+						"secure" => $is_https,
+						"httponly" => true,
+						"samesite" => "Lax",
+					]);
 					header(
 						"Location: " .
 							dirname($_SERVER["PHP_SELF"]) .

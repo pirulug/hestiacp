@@ -26,9 +26,10 @@ check_hestia_demo_mode
 
 # Detect and install Node.js and npm if necessary
 if [ -z "$(which "node")" ] || [ -z "$(which "npm")" ]; then
+	node_v="26"
 	echo "Installing Node.js and npm..."
 	if [ -z "$(which "node")" ]; then
-		curl -fsSL https://deb.nodesource.com/setup_24.x | bash - > /dev/null 2>&1
+		curl -fsSL https://deb.nodesource.com/setup_26.x | bash - > /dev/null 2>&1
 		apt-get -qq update > /dev/null 2>&1
 		apt-get -qq install -y nodejs > /dev/null 2>&1
 	fi

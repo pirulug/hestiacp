@@ -19,6 +19,7 @@ source $HESTIA/func/main.sh
 source_conf "$HESTIA/conf/hestia.conf"
 
 MODE=$1
+PNPM_VERSION="12.30.1"
 
 #----------------------------------------------------------#
 #                    Verifications                         #
@@ -43,7 +44,7 @@ if ! command -v node > /dev/null 2>&1; then
 		echo "Installing Node.js..."
 	fi
 	ARCH=$(dpkg --print-architecture)
-	curl -fsSL https://deb.nodesource.com/setup_22.x | bash - > /dev/null 2>&1
+	curl -fsSL https://deb.nodesource.com/setup_26.x | bash - > /dev/null 2>&1
 	apt-get update -qq > /dev/null 2>&1
 	apt-get install -y -qq nodejs > /dev/null 2>&1
 	if ! command -v node > /dev/null 2>&1; then
@@ -51,23 +52,26 @@ if ! command -v node > /dev/null 2>&1; then
 	fi
 fi
 
-# 2. Check if PNPM is already installed
+# 2. Check if target PNPM version is already installed
 if command -v pnpm > /dev/null 2>&1; then
-	if [ "$MODE" != "quiet" ]; then
-		echo "PNPM is already installed: $(pnpm -v 2> /dev/null)"
+	current_pnpm=$(pnpm -v 2> /dev/null)
+	if [ "$current_pnpm" = "$PNPM_VERSION" ]; then
+		if [ "$MODE" != "quiet" ]; then
+			echo "PNPM is already installed: $current_pnpm"
+		fi
+		exit 0
 	fi
-	exit 0
 fi
 
-# 3. Install PNPM via corepack or npm
+# 3. Install or update PNPM to target version via corepack or npm
 if command -v corepack > /dev/null 2>&1; then
 	corepack enable > /dev/null 2>&1
-	corepack prepare pnpm@latest --activate > /dev/null 2>&1
+	corepack prepare "pnpm@${PNPM_VERSION}" --activate > /dev/null 2>&1
 fi
 
-if ! command -v pnpm > /dev/null 2>&1; then
+if ! command -v pnpm > /dev/null 2>&1 || [ "$(pnpm -v 2> /dev/null)" != "$PNPM_VERSION" ]; then
 	if command -v npm > /dev/null 2>&1; then
-		npm install -g pnpm > /dev/null 2>&1
+		npm install -g "pnpm@${PNPM_VERSION}" > /dev/null 2>&1
 	fi
 fi
 

@@ -60,13 +60,13 @@ HESTIA_INSTALL_BUILD="${HESTIA_BASE_VER}-1+${os_id}${HESTIA_CHANNEL}"
 # Supported PHP versions
 multiphp_v=("5.6" "7.0" "7.1" "7.2" "7.3" "7.4" "8.0" "8.1" "8.2" "8.3" "8.4" "8.5" "8.6")
 # One of the following PHP versions is required for Roundcube / phpmyadmin
-multiphp_required=("8.1" "8.2" "8.3" "8.4" "8.5")
+multiphp_required=("8.1" "8.2" "8.3" "8.4" "8.5" "8.6")
 # Default PHP version if none supplied
-fpm_v="8.5"
+fpm_v="8.6"
 # MariaDB version
-mariadb_v="12.3"
+mariadb_v="13.1"
 # Node.js version
-node_v="24"
+node_v="26"
 
 # Defining software pack for all distros
 software="acl apache2 apache2.2-common apache2-suexec-custom apache2-utils apparmor-utils at awstats bc bind9 bsdmainutils bsdutils

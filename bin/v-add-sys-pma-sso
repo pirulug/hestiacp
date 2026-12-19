@@ -46,7 +46,7 @@ if [ -f "/usr/share/phpmyadmin/hestia-sso.php" ]; then
 	exit 2
 fi
 
-if [ ! -f "$HESTIA/web/api/index.php" ]; then
+if [ ! -f "$HESTIA/web/src/Actions/api/index.php" ] && [ ! -f "$HESTIA/web/api/index.php" ]; then
 	echo "Error: API script not installed"
 	exit 2
 fi

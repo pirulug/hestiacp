@@ -212,7 +212,7 @@ class HestiaApp
         $error = curl_error($ch);
         $errno = curl_errno($ch);
 
-        curl_close($ch);
+        unset($ch);
 
         if (0 !== $errno) {
             throw new RuntimeException($error, $errno);
