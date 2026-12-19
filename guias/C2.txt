@@ -31,6 +31,22 @@ chmod -R 775 /usr/local/hestia/web/fm/repository
 # 6. Reiniciar el servicio web del panel
 systemctl restart hestia
 
+--- Cargar los nuevos cambios completo con el Core Ngix php terminal
+
+# 1. Limpiar y clonar version actualizada
+rm -rf /root/hestiacp /root/hestiacp-src
+git clone --depth 1 https://github.com/pirulug/hestiacp.git /root/hestiacp
+chmod +x /root/hestiacp/src/*.sh /root/hestiacp/bin/* /root/hestiacp/install/*.sh
+
+# 2. Compilar e instalar todos los paquetes (.deb) en el VPS
+export BUILD_DIR=/root/hestiacp-src
+cd /root/hestiacp/src
+./hst_autocompile.sh --all --install '~localsrc'
+
+# 3. Limpiar temporales y reiniciar panel
+rm -rf /root/hestiacp /root/hestiacp-src
+systemctl restart hestia
+
 --- Cargar los nuevos cambios 
 
 # 1. Limpiar y clonar versión actualizada

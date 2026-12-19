@@ -58,3 +58,4 @@ bin/hestia-core
 .vpn_rust
 .tmp
 .docker
+.apt

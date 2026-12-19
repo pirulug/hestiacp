@@ -1,18 +1,19 @@
 #!/bin/bash
-# info: update hestia package/configs
-# options: PACKAGE
+# info: update PirulugCP package directly from GitHub source
+# options: PACKAGE [BRANCH]
 #
 # example: v-update-sys-hestia hestia-php
+# example: v-update-sys-hestia all
 #
-# This function runs as apt update trigger. It pulls shell script from hestia
-# server and runs it. (hestia, hestia-nginx, hestia-php and hestia-web-terminal are valid options)
+# Compiles and installs PirulugCP packages directly from github.com/pirulug/hestiacp on the VPS.
 
 #----------------------------------------------------------#
 #                Variables & Functions                     #
 #----------------------------------------------------------#
 
-# Argument definition
 package=$1
+branch=${2:-main}
+GITHUB_REPO="pirulug/hestiacp"
 
 # Includes
 # shellcheck source=/etc/hestiacp/hestia.conf
@@ -26,30 +27,47 @@ source_conf "$HESTIA/conf/hestia.conf"
 #                    Verifications                         #
 #----------------------------------------------------------#
 
-# Checking arg number
-check_args '1' "$#" 'PACKAGE'
-is_hestia_package "hestia hestia-nginx hestia-php hestia-web-terminal" "$package"
-
-# Perform verification if read-only mode is enabled
+check_args '1' "$#" 'PACKAGE [BRANCH]'
+is_hestia_package "hestia hestia-nginx hestia-php hestia-web-terminal all" "$package"
 check_hestia_demo_mode
 
 #----------------------------------------------------------#
 #                       Action                             #
 #----------------------------------------------------------#
 
-# Update repo
-apt-get update -o Dir::Etc::sourcelist="sources.list.d/hestia.list" \
-	-o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0" -qq
+case "$package" in
+	hestia) flag="--hestia" ;;
+	hestia-nginx) flag="--nginx" ;;
+	hestia-php) flag="--php" ;;
+	hestia-web-terminal) flag="--web-terminal" ;;
+	all) flag="--all" ;;
+	*) check_result "$E_INVALID" "Paquete invalido: $package" ;;
+esac
 
-# Update hestia package
-apt-get install $package -qq > /dev/null 2>&1
-check_result $? "$package update failed" "$E_UPDATE"
+export BUILD_DIR="/root/hestiacp-src"
+SRC_CLONE="/root/hestiacp"
+
+echo "[PirulugCP] Descargando codigo fuente desde https://github.com/${GITHUB_REPO} (rama: ${branch})..."
+rm -rf "$SRC_CLONE" "$BUILD_DIR"
+git clone --depth 1 --branch "$branch" "https://github.com/${GITHUB_REPO}.git" "$SRC_CLONE"
+check_result $? "Error al clonar repositorio de GitHub" "$E_UPDATE"
+
+chmod +x "$SRC_CLONE"/src/*.sh "$SRC_CLONE"/bin/* "$SRC_CLONE"/install/*.sh
+
+cd "$SRC_CLONE/src" || exit 1
+./hst_autocompile.sh "$flag" --install '~localsrc'
+rc=$?
+
+rm -f /tmp/pirulugcp_gh_versions.cache
+rm -rf "$SRC_CLONE" "$BUILD_DIR"
+
+check_result "$rc" "Error al compilar e instalar $package desde GitHub" "$E_UPDATE"
+
+systemctl restart hestia > /dev/null 2>&1 || true
 
 #----------------------------------------------------------#
 #                       Hestia                             #
 #----------------------------------------------------------#
 
-# Logging
 log_event "$OK" "$ARGUMENTS"
-
-exit
+exit 0

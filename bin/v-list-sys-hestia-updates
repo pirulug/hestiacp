@@ -4,7 +4,7 @@
 #
 # example: v-list-sys-hestia-updates
 #
-# This function checks available updates for hestia packages.
+# Checks available updates for PirulugCP packages directly against GitHub (pirulug/hestiacp).
 
 #----------------------------------------------------------#
 #                Variables & Functions                     #
@@ -21,16 +21,61 @@ source $HESTIA/func/main.sh
 # load config file
 source_conf "$HESTIA/conf/hestia.conf"
 
+GITHUB_REPO="pirulug/hestiacp"
+GITHUB_BRANCH="main"
+CACHE_FILE="/tmp/pirulugcp_gh_versions.cache"
+CACHE_TTL=300
+
 fields="\$NAME \$VERSION \$ARCH \$UPDATED \$DESCR \$TIME \$DATE"
 
-# Check details of installed .deb package function
+# Check details of installed .deb package
 check_installed_deb() {
-	dpkg_data=$(dpkg-query -s $1)
-	pkg_date=$(stat -c "%Y" /var/lib/dpkg/info/$1.list)
-	ARCH=$(echo "$dpkg_data" | grep Architecture | cut -f 2 -d ' ')
-	VERSION=$(echo "$dpkg_data" | grep ^Version | cut -f 2 -d ' ')
-	DATE=$(date -d @$pkg_date +"%F")
-	TIME=$(date -d @$pkg_date +"%T")
+	dpkg_data=$(dpkg-query -s "$1" 2> /dev/null)
+	pkg_date=$(stat -c "%Y" "/var/lib/dpkg/info/$1.list" 2> /dev/null || date +%s)
+	ARCH=$(echo "$dpkg_data" | grep "^Architecture:" | cut -f 2 -d ' ')
+	VERSION=$(echo "$dpkg_data" | grep "^Version:" | cut -f 2 -d ' ')
+	DATE=$(date -d "@$pkg_date" +"%F")
+	TIME=$(date -d "@$pkg_date" +"%T")
+}
+
+# Fetch latest version from GitHub control files (with 5-minute cache)
+load_github_versions() {
+	local now mtime age
+	now=$(date +%s)
+	if [ -f "$CACHE_FILE" ]; then
+		mtime=$(stat -c "%Y" "$CACHE_FILE" 2> /dev/null || echo 0)
+		age=$((now - mtime))
+		if [ "$age" -lt "$CACHE_TTL" ]; then
+			# shellcheck disable=SC1090
+			source "$CACHE_FILE"
+			return 0
+		fi
+	fi
+
+	local base_url="https://raw.githubusercontent.com/${GITHUB_REPO}/${GITHUB_BRANCH}/src/deb"
+	hestia_v=$(curl -fsSL --max-time 5 "${base_url}/hestia/control" 2> /dev/null | awk '/^Version:/ {print $2; exit}' | tr -d '\r')
+	nginx_v=$(curl -fsSL --max-time 5 "${base_url}/nginx/control" 2> /dev/null | awk '/^Version:/ {print $2; exit}' | tr -d '\r')
+	php_v=$(curl -fsSL --max-time 5 "${base_url}/php/control" 2> /dev/null | awk '/^Version:/ {print $2; exit}' | tr -d '\r')
+	terminal_v=$(curl -fsSL --max-time 5 "${base_url}/web-terminal/control" 2> /dev/null | awk '/^Version:/ {print $2; exit}' | tr -d '\r')
+
+	cat > "$CACHE_FILE" <<EOF
+hestia_v='${hestia_v}'
+nginx_v='${nginx_v}'
+php_v='${php_v}'
+terminal_v='${terminal_v}'
+EOF
+}
+
+is_pkg_updated() {
+	local installed="$1"
+	local remote="$2"
+	local installed_base
+	installed_base=$(echo "$installed" | sed -E 's/-[0-9]+\+[a-z0-9.]+$//')
+	if [ -n "$remote" ] && dpkg --compare-versions "$installed_base" lt "$remote" 2> /dev/null; then
+		echo "no"
+	else
+		echo "yes"
+	fi
 }
 
 # JSON list function
@@ -74,58 +119,34 @@ shell_list() {
 #                       Action                             #
 #----------------------------------------------------------#
 
-# Checking official latest version
-hestia_v=$(apt-cache policy hestia | grep Candidate | cut -d ':' -f 2 | xargs)
-nginx_v=$(apt-cache policy hestia-nginx | grep Candidate | cut -d ':' -f 2 | xargs)
-php_v=$(apt-cache policy hestia-php | grep Candidate | cut -d ':' -f 2 | xargs)
+load_github_versions
 
 # Checking installed hestia version
 check_installed_deb hestia
-
-UPDATED='yes'
-if [ -n "$hestia_v" ] && [ "$hestia_v" \> "$VERSION" ]; then
-	UPDATED='no'
-fi
-
+UPDATED=$(is_pkg_updated "$VERSION" "$hestia_v")
 data="NAME='hestia' VERSION='$VERSION' ARCH='$ARCH'"
-data="$data UPDATED='$UPDATED' DESCR='Hestia core package' TIME='$TIME' DATE='$DATE'"
+data="$data UPDATED='$UPDATED' DESCR='Paquete principal PirulugCP' TIME='$TIME' DATE='$DATE'"
 
 # Checking installed hestia-php version
 check_installed_deb hestia-php
-
-UPDATED='yes'
-if [ -n "$php_v" ] && [ "$php_v" \> "$VERSION" ]; then
-	UPDATED='no'
-fi
-
+UPDATED=$(is_pkg_updated "$VERSION" "$php_v")
 data="$data\nNAME='hestia-php' VERSION='$VERSION'"
-data="$data ARCH='$ARCH' UPDATED='$UPDATED' DESCR='Hestia internal php interpreter'"
+data="$data ARCH='$ARCH' UPDATED='$UPDATED' DESCR='Interprete PHP interno de PirulugCP'"
 data="$data TIME='$TIME' DATE='$DATE'"
 
 # Checking installed hestia-nginx version
 check_installed_deb hestia-nginx
-
-UPDATED='yes'
-if [ -n "$nginx_v" ] && [ "$nginx_v" \> "$VERSION" ]; then
-	UPDATED='no'
-fi
-
+UPDATED=$(is_pkg_updated "$VERSION" "$nginx_v")
 data="$data\nNAME='hestia-nginx' VERSION='$VERSION'"
-data="$data ARCH='$ARCH' UPDATED='$UPDATED' DESCR='Hestia internal web server'"
+data="$data ARCH='$ARCH' UPDATED='$UPDATED' DESCR='Servidor web Nginx interno de PirulugCP'"
 data="$data TIME='$TIME' DATE='$DATE'"
 
 # Checking installed hestia-web-terminal version
 if dpkg-query -W -f='${Status}' hestia-web-terminal 2> /dev/null | grep -q "ok installed"; then
-	terminal_v=$(apt-cache policy hestia-web-terminal | grep Candidate | cut -d ':' -f 2 | xargs)
 	check_installed_deb hestia-web-terminal
-
-	UPDATED='yes'
-	if [ -n "$terminal_v" ] && [ "$terminal_v" \> "$VERSION" ]; then
-		UPDATED='no'
-	fi
-
+	UPDATED=$(is_pkg_updated "$VERSION" "$terminal_v")
 	data="$data\nNAME='hestia-web-terminal' VERSION='$VERSION'"
-	data="$data ARCH='$ARCH' UPDATED='$UPDATED' DESCR='Hestia web terminal'"
+	data="$data ARCH='$ARCH' UPDATED='$UPDATED' DESCR='Terminal web de PirulugCP'"
 	data="$data TIME='$TIME' DATE='$DATE'"
 fi
 
@@ -136,9 +157,5 @@ case $format in
 	csv) csv_list ;;
 	shell) shell_list | column -t ;;
 esac
-
-#----------------------------------------------------------#
-#                       Hestia                             #
-#----------------------------------------------------------#
 
 exit

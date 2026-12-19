@@ -15,7 +15,8 @@
 #----------------------------------------------------------#
 export PATH=$PATH:/sbin
 export DEBIAN_FRONTEND=noninteractive
-RHOST='apt.hestiacp.com'
+GITHUB_REPO='pirulug/hestiacp'
+GITHUB_BRANCH='main'
 VERSION='ubuntu'
 HESTIA='/usr/local/hestia'
 LOG="/root/hst_install_backups/hst_install-$(date +%d%m%Y%H%M).log"
@@ -479,9 +480,9 @@ echo "[ * ] Installing dependencies..."
 apt-get -y install $installer_dependencies >> $LOG
 check_result $? "Package installation failed, check log file for more details."
 
-# Check repository availability
-wget --quiet "https://$RHOST" -O /dev/null
-check_result $? "Unable to connect to the Hestia APT repository"
+# Check GitHub repository availability
+wget --quiet "https://raw.githubusercontent.com/$GITHUB_REPO/$GITHUB_BRANCH/src/deb/hestia/control" -O /dev/null
+check_result $? "No se pudo conectar al repositorio de GitHub ($GITHUB_REPO)"
 
 # Check installed packages
 tmpfile=$(mktemp -p /tmp)
@@ -902,11 +903,18 @@ Unattended-Upgrade::Origins-Pattern {
 EOF
 fi
 
-# Installing HestiaCP repo (skipped when using local packages)
+# Compilar paquetes de PirulugCP directo desde GitHub si no se paso --with-debs
 if [ -z "$withdebs" ] || [ ! -d "$withdebs" ]; then
-	echo "[ * ] Hestia Control Panel"
-	echo "deb [arch=$ARCH signed-by=/usr/share/keyrings/hestia-keyring.gpg] https://$RHOST/ $codename main" > $apt/hestia.list
-	curl -s "https://$RHOST/pubkey.gpg" | gpg --dearmor | tee /usr/share/keyrings/hestia-keyring.gpg > /dev/null 2>&1
+	echo "[ * ] Compilando paquetes PirulugCP directo desde GitHub (${GITHUB_REPO})..."
+	apt-get -qq update >> $LOG 2>&1
+	apt-get -qq install -y git curl ca-certificates >> $LOG 2>&1
+	rm -rf /root/hestiacp /root/hestiacp-src
+	git clone --depth 1 --branch "$GITHUB_BRANCH" "https://github.com/${GITHUB_REPO}.git" /root/hestiacp >> $LOG 2>&1
+	check_result $? "Error al clonar https://github.com/${GITHUB_REPO}"
+	chmod +x /root/hestiacp/src/*.sh /root/hestiacp/bin/* /root/hestiacp/install/*.sh
+	BUILD_DIR=/root/hestiacp-src bash /root/hestiacp/src/hst_autocompile.sh --all --noinstall '~localsrc' >> $LOG 2>&1
+	check_result $? "Error al compilar los paquetes .deb de PirulugCP desde GitHub. Revisa $LOG"
+	withdebs="/root/hestiacp-src/deb"
 fi
 
 # Installing Node.js repo
