@@ -61,7 +61,7 @@
 			<h1 class="server-summary-title"><?= tohtml($sys["sysinfo"]["HOSTNAME"]) ?></h1>
 			<ul class="server-summary-list">
 				<li class="server-summary-item">
-					<span class="server-summary-list-label">Hestia Control Panel</span>
+					<span class="server-summary-list-label">PirulugCP</span>
 					<span class="server-summary-list-value">
 						<?php if ($sys["sysinfo"]["RELEASE"] == "release") { ?>
 							<i class="bi bi-box" title="<?= tohtml( "Lanzamiento de Producción") ?>"></i>

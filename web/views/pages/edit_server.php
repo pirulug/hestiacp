@@ -522,14 +522,6 @@
 							<div class="u-mb10">
 								<label for="v_phpmyadmin_key" class="form-label">
 									<?= tohtml( "Inicio de sesión único") ?>
-									<span class="hint">
-										<a
-											href="https://hestiacp.com/docs/server-administration/databases.html"
-											target="_blank"
-										>
-											(<?= tohtml( "Más información") ?>)
-										</a>
-									</span>
 								</label>
 								<select
 									class="form-select"
@@ -696,13 +688,6 @@
 					<div class="u-mb10">
 						<label for="v_backup_mode" class="form-label">
 							<?= tohtml( "Compresión") ?>
-							<a
-								href="https://hestiacp.com/docs/server-administration/backup-restore.html#what-is-the-difference-between-zstd-and-gzip"
-								target="_blank"
-								class="u-ml5"
-							>
-								<i class="bi bi-question-circle"></i>
-							</a>
 						</label>
 						<select class="form-select" name="v_backup_mode" id="v_backup_mode">
 							<option value="gzip">
@@ -716,13 +701,6 @@
 					<div class="u-mb10">
 						<label for="v_backup_gzip" class="form-label">
 							<?= tohtml( "Nivel de Compresión") ?>
-							<a
-								href="https://hestiacp.com/docs/server-administration/backup-restore.html#what-is-the-optimal-compression-ratio"
-								target="_blank"
-								class="u-ml5"
-							>
-								<i class="bi bi-question-circle"></i>
-							</a>
 						</label>
 						<select class="form-select" name="v_backup_gzip" id="v_backup_gzip">
 							<?php for ($level = 1; $level < 20; $level++) { ?>
@@ -739,13 +717,6 @@
 					<div class="u-mb20">
 						<label for="v_backup_dir" class="form-label">
 							<?= tohtml( "Directorio") ?>
-							<a
-								href="https://hestiacp.com/docs/server-administration/backup-restore.html#how-to-change-default-backup-folder"
-								target="_blank"
-								class="u-ml5"
-							>
-								<i class="bi bi-question-circle"></i>
-							</a>
 						</label>
 						<input
 							type="text"
@@ -772,13 +743,6 @@
 						<div class="u-mb10">
 							<label for="backup_type" class="form-label">
 								<?= tohtml( "Protocolo") ?>
-								<a
-									href="https://hestiacp.com/docs/server-administration/backup-restore.html#what-kind-of-protocols-are-currently-supported"
-									target="_blank"
-									class="u-ml5"
-								>
-									<i class="bi bi-question-circle"></i>
-								</a>
 							</label>
 							<select
 								x-model="backupType"

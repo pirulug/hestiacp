@@ -29,11 +29,6 @@ if (!empty($_SESSION["DB_PGA_ALIAS"])) {
 						<i class="bi bi-database icon-orange"></i>phpPgAdmin
 					</a>
 				<?php } ?>
-				<?php if (ipUsed()) { ?>
-					<a target="_blank" href="https://hestiacp.com/docs/server-administration/databases.html#why-i-can-t-use-http-ip-phpmyadmin">
-						<i class="bi bi-question-circle"></i>
-					</a>
-				<?php } ?>
 			<?php } ?>
 		</div>
 		<div class="toolbar-right">

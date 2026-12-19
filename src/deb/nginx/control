@@ -3,8 +3,8 @@ Package: hestia-nginx
 Priority: optional
 Version: 1.31.11
 Section: admin
-Maintainer: HestiaCP <info@hestiacp.com>
-Homepage: https://www.hestiacp.com
+Maintainer: PirulugCP <info@piruhost.xyz>
+Homepage: https://github.com/pirulug/hestiacp
 Architecture: amd64
 Depends: hestia
 Description: hestia Nginx

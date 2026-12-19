@@ -1,6 +1,5 @@
 [Unit]
 Description=HestiaCP Web Terminal
-Documentation=https://hestiacp.com/docs/
 After=network.target
 
 [Service]
@@ -14,3 +13,4 @@ Restart=on-failure
 
 [Install]
 WantedBy=multi-user.target
+

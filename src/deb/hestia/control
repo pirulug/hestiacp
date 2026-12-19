@@ -3,8 +3,8 @@ Package: hestia
 Priority: optional
 Version: 2026-12-5
 Section: admin
-Maintainer: HestiaCP <info@hestiacp.com>
-Homepage: https://www.hestiacp.com
+Maintainer: PirulugCP <info@piruhost.xyz>
+Homepage: https://github.com/pirulug/hestiacp
 Architecture: amd64
 Depends: bash, awk, sed, acl, sysstat, setpriv | util-linux (>= 2.33), zstd, lsb-release, idn2, jq, bubblewrap, at, rsync
 Description: hestia

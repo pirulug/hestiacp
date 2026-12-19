@@ -3,8 +3,8 @@ Package: hestia-php
 Priority: optional
 Version: 8.6.1
 Section: admin
-Maintainer: HestaCP <info@hestiacp.com>
-Homepage: https://www.hestiacp.com
+Maintainer: PirulugCP <info@piruhost.xyz>
+Homepage: https://github.com/pirulug/hestiacp
 Architecture: amd64
 Depends: hestia, unzip, @LIBZIP_DEP@, @ONIG_DEP@
 Description: hestia php-fpm
