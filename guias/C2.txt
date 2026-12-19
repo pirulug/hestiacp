@@ -147,3 +147,27 @@ chmod -R 775 /usr/local/hestia/web/fm/repository
 
 # 4. Reiniciar el servicio web del panel
 systemctl restart hestia
+
+--- Limpiar todo los temporales y caches
+# 1. Fuentes y temporales de compilacion del panel
+rm -rf /root/hestiacp /root/hestiacp-src /tmp/hestiacp-src /tmp/pirulugcp*
+
+# 2. Respaldos antiguos de actualizaciones del panel
+rm -rf /root/hst_backups/* /root/hst_install_backups/* 2>/dev/null
+
+# 3. Caches de npm, Composer y Cargo (mantiene node, composer y rust instalados)
+rm -rf /root/.npm /root/.cache/* /root/.cargo/registry/cache/* /root/.cargo/registry/src/* /root/.cargo/git/* 2>/dev/null
+rm -rf /home/admin/.cache/composer/* /home/admin/.config/composer/cache/* 2>/dev/null
+
+# 4. Cache y paquetes huerfanos de APT
+apt-get autoremove -y
+apt-get autoclean -y
+apt-get clean
+rm -rf /var/cache/apt/archives/*.deb
+
+# 5. Reducir logs del sistema (deja solo los ultimos 7 dias / max 100 MB)
+journalctl --vacuum-time=7d --vacuum-size=100M
+find /var/log -type f -name "*.gz" -delete
+
+# 6. Ver espacio liberado
+df -h /
