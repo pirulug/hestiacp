@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v2026-12-6] - PirulugCP Release
+
+- Fix `/edit/server/php/` error on multi-PHP servers by selecting a single active `php.ini` in `bin/v-list-sys-php-config` and guarding multi-path values in `ServerController::editService()`
+- Make the floating back-to-top button (`.button-floating-top`) appear only after scrolling past 400px with smooth scroll behavior (`web/views/js/src/backToTop.js` and `web/views/css/src/themes/default.css`)
+- Remove remaining user-facing HestiaCP / `hestiacp.com` references, external doc links, and branding across web views, API error responses, installers (`hst-install-debian.sh`, `hst-install-ubuntu.sh`), backend scripts, and `.deb` package metadata, rebranding to PirulugCP
+- Add workspace skill `.agents/skills/nueva-version/SKILL.md` for standardized PirulugCP release management
+
 ## [v2026-12-5] - PirulugCP Release
 
 - Switch installation and update workflow to 100% direct source compilation from GitHub (`pirulug/hestiacp`) on the VPS, removing all active dependencies on `apt.hestiacp.com`, `hestia.list`, and `hestia-keyring.gpg` (`v-list-sys-hestia-updates`, `v-update-sys-hestia`, `v-update-sys-hestia-git`, `hst-install-debian.sh`, `hst-install-ubuntu.sh`, `src/deb/hestia/postinst`, `1.10.2.sh`)
