@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v2026-12-5] - PirulugCP Release
+
+- Switch installation and update workflow to 100% direct source compilation from GitHub (`pirulug/hestiacp`) on the VPS, removing all active dependencies on `apt.hestiacp.com`, `hestia.list`, and `hestia-keyring.gpg` (`v-list-sys-hestia-updates`, `v-update-sys-hestia`, `v-update-sys-hestia-git`, `hst-install-debian.sh`, `hst-install-ubuntu.sh`, `src/deb/hestia/postinst`, `1.10.2.sh`)
+- Upgrade core stack versions: `hestia-php` to `8.6.1` (default `fpm_v="8.6"`), `hestia-nginx` to Mainline `1.31.11`, MariaDB to `13.1`, Node.js to `26.x`, and PNPM to `12.30.1`
+- Adapt `web/`, `src/deb/php/php.ini`, 13 Quick Install WebApp installers, and MariaDB phpMyAdmin SSO (`hestia-sso.php`, `v-add-sys-pma-sso`, `v-change-sys-api`) for PHP 8.6 compatibility and the MVC API path
+- Rebrand compilation and upgrade CLI output (`src/hst_autocompile.sh`, `build.js`, `func/upgrade.sh`) to PirulugCP in detailed Spanish without emojis
+- Prune 305 unused VitePress/Vue/Vitest packages from `package.json` and `package-lock.json`, and refresh `web/composer.lock`
+
 ## [v2026-12-4] - PiruHost Fork Release
 
 - Migrate the entire web panel to an MVC Front Controller architecture (`web/index.php`, `Hestia\Http\Router`, `Kernel`, `Request`, `Response`, middleware pipeline, and dedicated OOP controllers) with centralized JSON/HTML 500 error handling and `/index.php` route normalization

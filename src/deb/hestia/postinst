@@ -95,10 +95,8 @@ for legacy_dir in add api bulk copy css delete download edit error generate imag
 done
 rm -rf "$HESTIA/web/src/vendor" "$HESTIA/web/inc/vendor" "$HESTIA/web/src/autoload.php" "$HESTIA/web/src/init.php"
 
-# Remove external Hestia/PirulugCP APT list so upgrades compile cleanly from GitHub
-if [ -f "/etc/apt/sources.list.d/hestia.list" ]; then
-	rm -f "/etc/apt/sources.list.d/hestia.list"
-fi
+# Remove external Hestia/PirulugCP APT list and keyring so upgrades compile cleanly from GitHub
+rm -f "/etc/apt/sources.list.d/hestia.list" "/usr/share/keyrings/hestia-keyring.gpg"
 
 # Run upgrades of dependencies
 source_conf "$HESTIA_BACKUP/upgrade.conf"

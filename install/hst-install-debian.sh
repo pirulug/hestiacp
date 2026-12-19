@@ -32,7 +32,7 @@ HESTIA_COMMON_DIR="$HESTIA/install/common"
 VERBOSE='no'
 
 # Define software versions
-HESTIA_INSTALL_VER='2026-12-4'
+HESTIA_INSTALL_VER='2026-12-5'
 
 # Build the full Hestia version
 # Split base version (1.10.0) from channel suffix (~alpha / ~beta), if present
@@ -2508,7 +2508,7 @@ $HESTIA/bin/v-update-sys-defaults
 
 # Update remaining packages since repositories have changed
 # Skip the final upgrade with --with-debs, otherwise apt would replace the
-# locally installed .deb packages with the ones from apt.hestiacp.com
+# locally compiled .deb packages
 if [ -z "$withdebs" ]; then
 	echo -ne "[ * ] Installing remaining software updates... "
 	apt-get -qq update
