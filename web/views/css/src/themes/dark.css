@@ -716,100 +716,100 @@
 }
 
 .login {
-	background-color: #1d2026;
-	border: 1px solid #2e3440;
-	box-shadow: 0 20px 50px rgb(0 0 0 / 45%);
+	background-color: var(--color-background);
+	border: 1px solid #3d3d3d;
+	box-shadow: 0 14px 36px rgb(0 0 0 / 45%);
 
 	& .form-label {
-		color: #cbd5e1;
+		color: var(--color-text);
 	}
 
 	& .error {
-		color: #fca5a5;
+		color: var(--icon-color-red);
 	}
 }
 
 .login-title {
-	color: #f8fafc;
+	color: var(--color-text-heading);
 }
 
 .login-subtitle {
-	color: #94a3b8;
+	color: #9a9a9a;
 }
 
 .login-user-pill {
-	color: #e2e8f0;
-	background: #272b33;
-	border-color: #373d49;
+	color: #dadada;
+	background: #333;
+	border-color: #454545;
 }
 
 .login-shield-badge {
-	color: #60a5fa;
-	background: rgb(59 130 246 / 14%);
-	border-color: rgb(59 130 246 / 28%);
+	color: var(--icon-color-maroon);
+	background: #323232;
+	border-color: #454545;
 
 	&.is-success {
-		color: #4ade80;
-		background: rgb(34 197 94 / 14%);
-		border-color: rgb(34 197 94 / 28%);
+		color: var(--icon-color-green);
+		background: rgb(55 207 57 / 12%);
+		border-color: rgb(55 207 57 / 30%);
 	}
 }
 
 .login-input-icon {
-	color: #64748b;
+	color: #888;
 }
 
 .login-input {
-	background-color: #14171c !important;
-	border-color: #323844 !important;
-	color: #f1f5f9 !important;
+	background-color: #1e1e1e !important;
+	border-color: #434343 !important;
+	color: #e8e8e8 !important;
 
 	&:focus {
-		border-color: #3b82f6 !important;
-		box-shadow: 0 0 0 3px rgb(59 130 246 / 22%);
+		border-color: var(--color-text-link-hover) !important;
+		box-shadow: 0 0 0 2px rgb(255 52 120 / 20%);
 	}
 }
 
 .login-password-toggle {
-	color: #94a3b8;
+	color: #9a9a9a;
 
 	&:hover {
-		color: #f8fafc;
+		color: #e8e8e8;
 		background: rgb(255 255 255 / 8%);
 	}
 }
 
 .login-alert-error {
-	color: #fecaca;
-	background: rgb(239 68 68 / 12%);
-	border-color: rgb(239 68 68 / 30%);
+	color: #ffb4b4;
+	background: rgb(209 53 53 / 15%);
+	border-color: rgb(209 53 53 / 38%);
 }
 
 .login-alert-success {
-	color: #bbf7d0;
-	background: rgb(34 197 94 / 12%);
-	border-color: rgb(34 197 94 / 30%);
+	color: #b7f5b8;
+	background: rgb(55 207 57 / 14%);
+	border-color: rgb(55 207 57 / 35%);
 }
 
 .otp-digit {
-	color: #f8fafc;
-	background: #14171c;
-	border-color: #363d4a;
+	color: #e8e8e8;
+	background: #1e1e1e;
+	border-color: #434343;
 
 	&:focus {
-		border-color: #3b82f6;
-		background: #181c22;
-		box-shadow: 0 0 0 3px rgb(59 130 246 / 24%);
+		border-color: var(--color-text-link-hover);
+		background: #232323;
+		box-shadow: 0 0 0 2px rgb(255 52 120 / 22%);
 	}
 }
 
 .login-form-link {
-	color: #60a5fa;
+	color: var(--color-text-link);
 	text-transform: none;
 	font-weight: 500;
 
 	&:hover {
-		color: #93c5fd;
+		color: var(--color-text-link-hover);
 	}
 }
 
