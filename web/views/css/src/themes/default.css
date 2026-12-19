@@ -2433,11 +2433,13 @@
 	align-items: center;
 	padding: 50px;
 	color: #fff;
-	background-color: rgb(0 0 0 / 50%);
-	font-size: 50px;
-	z-index: 4;
+	background-color: rgb(0 0 0 / 45%);
+	backdrop-filter: blur(2px);
+	font-size: 48px;
+	z-index: 9999;
 	visibility: hidden;
 	opacity: 0;
+	transition: opacity 0.15s ease, visibility 0.15s ease;
 
 	&.active {
 		visibility: visible;
@@ -2446,8 +2448,15 @@
 
 	& .bi,
 	& .fas {
-		border-radius: 50%;
-		box-shadow: 0 0 40px 0 rgb(0 0 0 / 35%);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1em;
+		height: 1em;
+		line-height: 1;
+		border-radius: 0;
+		box-shadow: none;
+		filter: drop-shadow(0 4px 12px rgb(0 0 0 / 45%));
 	}
 }
 
@@ -2844,7 +2853,7 @@
 
 .bi-spin {
 	display: inline-block;
-	animation: bi-spin 2s infinite linear;
+	animation: bi-spin 1s infinite linear;
 }
 
 @keyframes bi-spin {
