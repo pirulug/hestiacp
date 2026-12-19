@@ -10,10 +10,8 @@
 
 				<!-- Logo / Home Button -->
 				<a href="/" class="top-bar-logo" title="<?= htmlentities($_SESSION["APP_NAME"]) ?>">
-					<picture>
-						<source srcset="/images/logo-header-white.svg" media="(prefers-color-scheme: dark)">
-						<img src="/images/logo-header.svg" alt="<?= htmlentities($_SESSION["APP_NAME"]) ?>" width="54" height="29">
-					</picture>
+					<img class="theme-logo-dark" src="/images/logo-header-white.svg" alt="<?= htmlentities($_SESSION["APP_NAME"]) ?>" width="54" height="29">
+					<img class="theme-logo-light" src="/images/logo-header.svg" alt="<?= htmlentities($_SESSION["APP_NAME"]) ?>" width="54" height="29">
 				</a>
 
 				<!-- Usage Statistics -->
@@ -63,6 +61,18 @@
 
 			<!-- Notifications / Menu wrapper -->
 			<div class="top-bar-right">
+
+				<!-- One-click Dark / Light Theme Toggle -->
+				<button
+					type="button"
+					class="top-bar-menu-link theme-toggle-btn"
+					onclick="window.toggleHestiaTheme && window.toggleHestiaTheme()"
+					title="<?= _("Cambiar tema (Claro / Oscuro)") ?>"
+					aria-label="<?= _("Cambiar tema (Claro / Oscuro)") ?>"
+				>
+					<i class="bi bi-sun-fill theme-icon-sun"></i>
+					<i class="bi bi-moon-stars-fill theme-icon-moon"></i>
+				</button>
 
 				<!-- Notifications -->
 				<?php

@@ -3438,3 +3438,19 @@
 	padding-top: 14px;
 	border-top: 1px solid rgba(128, 128, 128, 0.2);
 }
+
+/* One-click Dark / Light / System theme toggle */
+html[data-theme="dark"] .theme-toggle-btn .theme-icon-moon,
+html[data-theme="light"] .theme-toggle-btn .theme-icon-sun,
+html[data-theme="dark"] .theme-logo-light,
+html[data-theme="light"] .theme-logo-dark {
+	display: none;
+}
+
+html[data-theme="dark"] .theme-toggle-btn .theme-icon-sun {
+	color: #fbbf24;
+}
+
+html[data-theme="light"] .theme-toggle-btn .theme-icon-moon {
+	color: #4f46e5;
+}
