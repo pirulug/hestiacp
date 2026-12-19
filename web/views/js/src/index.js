@@ -1,6 +1,7 @@
 import handleAddIpLists from './addIpLists';
 import alpineInit from './alpineInit';
 import handleAutoTrimInputs from './autoTrimInputs';
+import handleBackToTop from './backToTop';
 import handleClipboardCopy from './clipboardCopy';
 import handleConfirmAction from './confirmAction';
 import handleCopyCreds from './copyCreds';
@@ -34,6 +35,7 @@ focusFirstInput();
 function initListeners() {
 	handleAddIpLists();
 	handleAutoTrimInputs();
+	handleBackToTop();
 	handleConfirmAction();
 	handleCopyCreds();
 	handleClipboardCopy();
