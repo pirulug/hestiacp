@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v2026-12-4] - PiruHost Fork Release
+
+- Migrate the entire web panel to an MVC Front Controller architecture (`web/index.php`, `Hestia\Http\Router`, `Kernel`, `Request`, `Response`, middleware pipeline, and dedicated OOP controllers) with centralized JSON/HTML 500 error handling and `/index.php` route normalization
+- Consolidate 25 `/edit/server/{service}` endpoints into `ServerController::editService()` with an explicit allowlist and 4 service control actions into `ServiceController` with `AdminOnlyMiddleware`
+- Reorganize all web templates and static assets (`css`, `js`, `images`, `webfonts`, `error`, `includes`, `pages`) under `web/views/` with static Nginx `alias` blocks and automatic `postinst` upgrade migration
+- Translate the full web interface natively to Spanish and remove `web/locale/` and gettext runtime overhead
+- Unify Composer dependencies into a single `web/composer.json` / `web/vendor/` (PHPMailer `^7.2`, PSR-4 `Hestia\\` autoloading) and remove legacy `src/autoload.php` and `src/init.php`
+- Replace legacy Exo/Inconsolata fonts with self-hosted Fontsource variable fonts (`Manrope Variable` and `Fira Code Variable`)
+- Simplify theme management to `dark`, `light`, and `system` modes with a 1-click header toggle and clean `default.css` / `dark.css` stylesheets
+- Optimize PHP bootstrap (`PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION`, 30s session cache for `load_hestia_config()`) and make GitHub repo/branch loading strictly on-demand with capped log polling
+- Remove VitePress `docs/` directory and unused `docs:*` scripts
+
 ## [v2026-12-3] - PiruHost Fork Release
 
 - Add per-user personal GitHub App setup (`v-add-user-github-app`), OAuth manifest/install callback hardening, and user-scoped webhook routing (`/api/webhook/github/?user=...`)

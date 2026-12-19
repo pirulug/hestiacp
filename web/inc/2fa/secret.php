@@ -3,7 +3,7 @@
 use RobThree\Auth\TwoFactorAuth;
 use RobThree\Auth\Providers\Qr\BaconQrCodeProvider;
 
-require_once __DIR__ . "/../vendor/autoload.php";
+require_once dirname(__DIR__, 2) . "/vendor/autoload.php";
 // Render the QR code locally (SVG needs no PHP extensions), so the secret is not sent to a third party
 $tfa = new TwoFactorAuth(new BaconQrCodeProvider(format: "svg"), "Hestia Control Panel");
 

@@ -873,13 +873,16 @@ if [ "$HESTIA_B" = true ]; then
 	cd $BUILD_DIR/hestiacp-$branch_dash
 	npm ci --ignore-scripts
 	npm run build
-	if [ -f "src/rust/hestia-core/Cargo.toml" ] && command -v cargo > /dev/null 2>&1; then
+	CARGO_BIN=$(command -v cargo 2> /dev/null || ([ -x "/root/.cargo/bin/cargo" ] && echo "/root/.cargo/bin/cargo") || true)
+	if [ -f "src/rust/hestia-core/Cargo.toml" ] && [ -n "$CARGO_BIN" ]; then
 		echo "Building hestia-core Rust binary..."
-		cargo build --release --manifest-path src/rust/hestia-core/Cargo.toml
+		"$CARGO_BIN" build --release --manifest-path src/rust/hestia-core/Cargo.toml
 		if [ -f "src/rust/hestia-core/target/release/hestia-core" ]; then
 			cp -f src/rust/hestia-core/target/release/hestia-core bin/hestia-core
 			chmod +x bin/hestia-core
 		fi
+	elif [ -f "src/rust/hestia-core/Cargo.toml" ]; then
+		echo "Warning: cargo not found; skipping hestia-core Rust binary (Bash/PHP fallbacks will be used)."
 	fi
 	for BUILD_ARCH in $arch; do
 		for os in $supported_os; do

@@ -21,8 +21,7 @@ source "$HESTIA/install/upgrade/upgrade.conf"
 MODE=$1
 user="$ROOT_USER"
 
-PM_INSTALL_DIR="$HESTIA/web/inc"
-QUICK_INSTALL_DIR="$HESTIA/web/src"
+WEB_INSTALL_DIR="$HESTIA/web"
 COMPOSER_BIN="$HOMEDIR/$user/.composer/composer"
 
 #----------------------------------------------------------#
@@ -105,29 +104,17 @@ install_dependencies() {
 }
 
 # Check if installation was successful, if not abort script and throw error message notification
-if ! install_dependencies "$PM_INSTALL_DIR"; then
-	echo "ERROR: PHPMailer installation failed!"
+if ! install_dependencies "$WEB_INSTALL_DIR"; then
+	echo "ERROR: Hestia PHP dependencies installation failed!"
 	echo "Please report this to our development team:"
 	echo "https://github.com/hestiacp/hestiacp/issues"
 	$BIN/v-add-user-notification "$ROOT_USER" 'Hestia PHP dependencies installation failed!' '<p>Please <a href="https://github.com/hestiacp/hestiacp/issues" target="_blank">open an issue on GitHub</a> to report this to our development team.</p>'
-	if [ -f "$PM_INSTALL_DIR/vendor/autoload.php" ]; then
+	if [ -f "$WEB_INSTALL_DIR/vendor/autoload.php" ]; then
 		echo "The previously installed PHP dependencies have been kept."
 	else
 		$BIN/v-change-sys-config-value 'USE_SERVER_SMTP' 'n'
 	fi
 	$BIN/v-log-action "system" "Error" "Plugins" "PHP dependencies installation failed"
-	exit 1
-fi
-
-if ! install_dependencies "$QUICK_INSTALL_DIR"; then
-	echo "ERROR: Quick install dependencies installation failed!"
-	echo "Please report this to our development team:"
-	echo "https://github.com/hestiacp/hestiacp/issues"
-	$BIN/v-add-user-notification "$ROOT_USER" 'Hestia Quick Install dependencies installation failed!' '<p>Please <a href="https://github.com/hestiacp/hestiacp/issues" target="_blank">open an issue on GitHub</a> to report this to our development team.</p>'
-	if [ -f "$QUICK_INSTALL_DIR/vendor/autoload.php" ]; then
-		echo "The previously installed Quick Install dependencies have been kept."
-	fi
-	$BIN/v-log-action "system" "Error" "Plugins" "Quick Install dependencies installation failed"
 	exit 1
 fi
 

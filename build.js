@@ -16,11 +16,11 @@ const externalPackages = [
 
 // Build main bundle
 async function buildJS() {
-	const inputPath = './web/js/src/index.js';
+	const inputPath = './web/views/js/src/index.js';
 	try {
 		await esbuild.build({
 			entryPoints: [inputPath],
-			outfile: './web/js/dist/main.min.js',
+			outfile: './web/views/js/dist/main.min.js',
 			bundle: true,
 			minify: true,
 			sourcemap: true,
@@ -71,7 +71,7 @@ function getOutputPath(pkg) {
 		pkgName = pkg.replace(/\//g, '-');
 	}
 
-	return `./web/js/dist/${pkgName}.min.js`;
+	return `./web/views/js/dist/${pkgName}.min.js`;
 }
 
 // Process a CSS file
@@ -102,6 +102,13 @@ async function processCSS(inputFile, outputFile) {
 							loc: node.loc,
 						};
 					}
+					if (node.url.startsWith('./files/') && node.url.endsWith('.woff2')) {
+						const fontFile = node.url.split('/').pop().split('?')[0];
+						return {
+							url: `/webfonts/${fontFile}`,
+							loc: node.loc,
+						};
+					}
 					return node;
 				},
 			},
@@ -126,26 +133,32 @@ async function processCSS(inputFile, outputFile) {
 	}
 }
 
-// Copy Bootstrap Icons webfonts
+// Copy Bootstrap Icons and Fontsource webfonts
 async function copyWebfonts() {
-	const biFontsDir = './node_modules/bootstrap-icons/font/fonts/';
-	try {
-		await ensureDir('./web/webfonts');
-		const files = await fs.readdir(biFontsDir);
-		for (const file of files) {
-			if (file.endsWith('.woff') || file.endsWith('.woff2')) {
-				await fs.copyFile(path.join(biFontsDir, file), path.join('./web/webfonts', file));
+	const fontDirs = [
+		'./node_modules/bootstrap-icons/font/fonts/',
+		'./node_modules/@fontsource-variable/manrope/files/',
+		'./node_modules/@fontsource-variable/fira-code/files/',
+	];
+	await ensureDir('./web/views/webfonts');
+	for (const dir of fontDirs) {
+		try {
+			const files = await fs.readdir(dir);
+			for (const file of files) {
+				if (file.endsWith('.woff') || file.endsWith('.woff2')) {
+					await fs.copyFile(path.join(dir, file), path.join('./web/views/webfonts', file));
+				}
 			}
+		} catch {
+			// Ignore if package directory is not present
 		}
-	} catch {
-		// Ignore if node_modules/bootstrap-icons is not present
 	}
 }
 
 // Build CSS
 async function buildCSS() {
 	await copyWebfonts();
-	const themesSourcePath = './web/css/src/themes/';
+	const themesSourcePath = './web/views/css/src/themes/';
 	const cssEntries = await fs.readdir(themesSourcePath);
 
 	const cssBuildPromises = cssEntries
@@ -153,7 +166,7 @@ async function buildCSS() {
 		.map(async (entry) => {
 			const entryName = entry.replace('.css', '.min.css');
 			const inputPath = path.join(themesSourcePath, entry);
-			const outputPath = `./web/css/themes/${entryName}`;
+			const outputPath = `./web/views/css/themes/${entryName}`;
 			await processCSS(inputPath, outputPath);
 		});
 

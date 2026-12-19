@@ -8,9 +8,12 @@ if (
 ) {
 	$check_csrf = false;
 } // execute only from CLI
+$req_csrf_path = "/" . trim((string) (parse_url((string) ($_SERVER["REQUEST_URI"] ?? ""), PHP_URL_PATH) ?: ""), "/");
 if (
 	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web/reset/mail/index.php" ||
-	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web//reset/mail/index.php"
+	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web//reset/mail/index.php" ||
+	$req_csrf_path === "/reset/mail" ||
+	$req_csrf_path === "/reset/mail/index.php"
 ) {
 	$check_csrf = false;
 } // Localhost only
@@ -20,7 +23,21 @@ if (
 	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web/api/github/manifest-callback.php" ||
 	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web//api/github/manifest-callback.php" ||
 	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web/api/github/install-callback.php" ||
-	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web//api/github/install-callback.php"
+	$_SERVER["SCRIPT_FILENAME"] == "/usr/local/hestia/web//api/github/install-callback.php" ||
+	in_array($req_csrf_path, [
+		"/api",
+		"/api/index.php",
+		"/api/webhook",
+		"/api/webhook/index.php",
+		"/api/webhook/github",
+		"/api/webhook/github/index.php",
+		"/api/vpn/auto",
+		"/api/vpn/auto.php",
+		"/api/github/manifest-callback",
+		"/api/github/manifest-callback.php",
+		"/api/github/install-callback",
+		"/api/github/install-callback.php",
+	], true)
 ) {
 	$check_csrf = false;
 } // Own check
@@ -110,6 +127,7 @@ function prevent_get_csrf() {
 			}
 
 			//list of possible entries route and these should never be blocked
+			$req_path = "/" . trim((string) (parse_url((string) ($_SERVER["REQUEST_URI"] ?? ""), PHP_URL_PATH) ?: ""), "/");
 			if (
 				in_array($_SERVER["DOCUMENT_URI"], [
 					"/list/user/index.php",
@@ -120,7 +138,22 @@ function prevent_get_csrf() {
 					"/list/db/index.php",
 					"/list/cron/index.php",
 					"/list/backup/index.php",
+					"/list/server/index.php",
+					"/list/github/index.php",
 					"/reset/index.php",
+				]) ||
+				in_array($req_path, [
+					"/list/user",
+					"/login",
+					"/list/web",
+					"/list/dns",
+					"/list/mail",
+					"/list/db",
+					"/list/cron",
+					"/list/backup",
+					"/list/server",
+					"/list/github",
+					"/reset",
 				])
 			) {
 				return true;

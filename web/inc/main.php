@@ -7,7 +7,7 @@ use PHPMailer\PHPMailer\Exception;
 use function Hestiacp\quoteshellarg\quoteshellarg;
 
 try {
-	require_once "vendor/autoload.php";
+	require_once dirname(__DIR__) . "/vendor/autoload.php";
 } catch (Throwable $ex) {
 	$errstr =
 		"Unable to load required libraries. Please run v-add-sys-dependencies in command line. Error: " .
@@ -19,7 +19,7 @@ try {
 
 define("HESTIA_DIR_BIN", "/usr/local/hestia/bin/");
 define("HESTIA_CMD", "/usr/bin/sudo /usr/local/hestia/bin/");
-define("DEFAULT_PHP_VERSION", "php-" . exec('php -r "echo substr(phpversion(),0,3);"'));
+define("DEFAULT_PHP_VERSION", "php-" . PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION);
 
 // Load Hestia Config directly
 load_hestia_config();
@@ -92,7 +92,7 @@ if (isset($_SESSION["user"])) {
 	// Log out active sessions for suspended users
 	if ($user_data["SUSPENDED"] === "yes" && $_SESSION["POLICY_USER_VIEW_SUSPENDED"] !== "yes") {
 		destroy_sessions();
-		$_SESSION["error_msg"] = _("You are logged out, please log in again.");
+		$_SESSION["error_msg"] = "Usted ha cerrado su sesión, por favor ingrese nuevamente.";
 		header("Location: /login/");
 		exit();
 	}
@@ -211,7 +211,7 @@ $is_mutating_request =
 			str_starts_with($request_path, "/suspend/") ||
 			str_starts_with($request_path, "/unsuspend/")));
 if ($read_only === true && $is_mutating_request) {
-	$_SESSION["error_msg"] = _("This action is not allowed in read-only mode.");
+	$_SESSION["error_msg"] = "This action is not allowed in read-only mode.";
 	header("Location: /", true, 303);
 	exit();
 }
@@ -228,7 +228,7 @@ function check_return_code($return_var, $output) {
 	if ($return_var != 0) {
 		$error = implode("<br>", $output);
 		if (empty($error)) {
-			$error = sprintf(_("Error code: %s"), $return_var);
+			$error = sprintf("Código de error: %s", $return_var);
 		}
 
 		// Add backtrace if debug mode is activated to find out the cause
@@ -243,7 +243,7 @@ function check_return_code_redirect($return_var, $output, $location) {
 	if ($return_var != 0) {
 		$error = implode("<br>", $output);
 		if (empty($error)) {
-			$error = sprintf(_("Error code: %s"), $return_var);
+			$error = sprintf("Código de error: %s", $return_var);
 		}
 		$_SESSION["error_msg"] = $error;
 		header("Location:" . $location);
@@ -252,7 +252,7 @@ function check_return_code_redirect($return_var, $output, $location) {
 }
 
 function render_page($user, $TAB, $page) {
-	$__template_dir = dirname(__DIR__) . "/templates/";
+	$__template_dir = dirname(__DIR__) . "/views/";
 
 	// Extract global variables
 	// I think those variables should be passed via arguments
@@ -324,7 +324,7 @@ function get_user_data($user) {
 	exec($command, $output, $return_var);
 	if ($return_var > 0) {
 		destroy_sessions();
-		$_SESSION["error_msg"] = _("You are logged out, please log in again.");
+		$_SESSION["error_msg"] = "Usted ha cerrado su sesión, por favor ingrese nuevamente.";
 		header("Location: /login/");
 		exit();
 	}
@@ -373,13 +373,28 @@ function top_panel($user, $TAB) {
 		}
 	}
 
-	include dirname(__FILE__) . "/../templates/includes/panel.php";
+	include dirname(__FILE__) . "/../views/includes/panel.php";
 	return $panel;
 }
 
 function translate_date($date) {
+	static $months = [
+		"Jan" => "Ene",
+		"Feb" => "Feb",
+		"Mar" => "Mar",
+		"Apr" => "Abr",
+		"May" => "May",
+		"Jun" => "Jun",
+		"Jul" => "Jul",
+		"Aug" => "Ago",
+		"Sep" => "Sep",
+		"Oct" => "Oct",
+		"Nov" => "Nov",
+		"Dec" => "Dic",
+	];
 	$date = new DateTime($date);
-	return $date->format("d") . " " . _($date->format("M")) . " " . $date->format("Y");
+	$month = $date->format("M");
+	return $date->format("d") . " " . ($months[$month] ?? $month) . " " . $date->format("Y");
 }
 
 function convert_datetime($date, $format = "Y-m-d H:i:s") {
@@ -392,13 +407,13 @@ function humanize_time($usage) {
 		$usage = round($usage / 60);
 		if ($usage >= 24) {
 			$usage = round($usage / 24);
-			return sprintf(ngettext("%d day", "%d days", $usage), $usage);
+			return sprintf(((($usage) == 1) ? "%d día" : "%d días"), $usage);
 		} else {
-			return sprintf(ngettext("%d hour", "%d hours", $usage), $usage);
+			return sprintf(((($usage) == 1) ? "%d hora" : "%d horas"), $usage);
 		}
 	} else {
 		$usage = round($usage);
-		return sprintf(ngettext("%d minute", "%d minutes", $usage), $usage);
+		return sprintf(((($usage) == 1) ? "%d minuto" : "%d minutos"), $usage);
 	}
 }
 
@@ -585,13 +600,26 @@ function is_it_mysql_or_mariadb() {
 	return $mysqltype;
 }
 
-function load_hestia_config() {
+function load_hestia_config(bool $force = false) {
+	$ttl = 30;
+	$now = time();
+	if (
+		!$force &&
+		isset($_SESSION["VERSION"], $_SESSION["_hestia_sys_config_ts"]) &&
+		($now - (int) $_SESSION["_hestia_sys_config_ts"]) < $ttl &&
+		($_SERVER["REQUEST_METHOD"] ?? "GET") === "GET"
+	) {
+		return;
+	}
+
 	// Check system configuration
 	exec(HESTIA_CMD . "v-list-sys-config json", $output, $return_var);
 	$data = json_decode(implode("", $output), true);
-	$sys_arr = $data["config"];
-	foreach ($sys_arr as $key => $value) {
-		$_SESSION[$key] = $value;
+	if (!empty($data["config"]) && is_array($data["config"])) {
+		foreach ($data["config"] as $key => $value) {
+			$_SESSION[$key] = $value;
+		}
+		$_SESSION["_hestia_sys_config_ts"] = $now;
 	}
 }
 

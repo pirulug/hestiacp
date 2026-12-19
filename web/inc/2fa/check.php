@@ -1,7 +1,7 @@
 <?php
 use RobThree\Auth\TwoFactorAuth;
 use RobThree\Auth\Providers\Qr\BaconQrCodeProvider;
-require_once __DIR__ . "/../vendor/autoload.php";
+require_once dirname(__DIR__, 2) . "/vendor/autoload.php";
 
 if (isset($argv[1]) && isset($argv[2])) {
 	$secret = $argv[1];

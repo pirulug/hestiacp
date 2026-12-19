@@ -306,7 +306,7 @@ class HestiaApp
         try {
             $this->runUser('v-add-database', [$name, $user, $passwordFile, $type, $host, $charset]);
         } catch (ProcessFailedException) {
-            throw new RuntimeException(_('Unable to add database!'));
+            throw new RuntimeException('Imposible añadir base de datos!');
         } finally {
             if (file_exists($passwordFile)) {
                 unlink($passwordFile);

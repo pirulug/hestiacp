@@ -53,8 +53,8 @@ function hestia_github_api_request($url, $token = "", $method = "GET", $etag = "
 	$ch = curl_init($url);
 	$opts = [
 		CURLOPT_RETURNTRANSFER => true,
-		CURLOPT_TIMEOUT => 20,
-		CURLOPT_CONNECTTIMEOUT => 8,
+		CURLOPT_TIMEOUT => 10,
+		CURLOPT_CONNECTTIMEOUT => 5,
 		CURLOPT_ENCODING => "",
 		CURLOPT_HTTPHEADER => $headers,
 		CURLOPT_HEADERFUNCTION => function ($curl, $header_line) use (&$response_etag) {

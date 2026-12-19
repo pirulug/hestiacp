@@ -71,6 +71,30 @@ if [ -f "/usr/share/phpmyadmin/hestia-sso.php" ] && ! grep -q "sso_expected_toke
 	"$BIN/v-add-sys-pma-sso" quiet > /dev/null 2>&1 || true
 fi
 
+# Migrate hestia-nginx config to MVC Front Controller + web/views/ layout if needed
+if [ -f "$HESTIA/nginx/conf/nginx.conf" ] && [ -f "$HESTIA/install/deb/nginx/hestia-nginx.conf" ]; then
+	if ! grep -q "/usr/local/hestia/web/views/css/" "$HESTIA/nginx/conf/nginx.conf" 2>/dev/null; then
+		EXISTING_PORT=$(sed -ne "/listen/{s/.*listen[^0-9]*\([0-9][0-9]*\)[ \t]*ssl.*/\1/p;q}" "$HESTIA/nginx/conf/nginx.conf")
+		[ -z "$EXISTING_PORT" ] && EXISTING_PORT="${BACKEND_PORT:-8083}"
+		cp -f "$HESTIA/nginx/conf/nginx.conf" "$HESTIA/nginx/conf/nginx.conf.pre-mvc.bak"
+		cp -f "$HESTIA/install/deb/nginx/hestia-nginx.conf" "$HESTIA/nginx/conf/nginx.conf"
+		if [ "$EXISTING_PORT" != "8083" ]; then
+			sed -i "s/8083/${EXISTING_PORT}/g" "$HESTIA/nginx/conf/nginx.conf"
+		fi
+		if [ -x "$HESTIA/nginx/sbin/hestia-nginx" ] && ! "$HESTIA/nginx/sbin/hestia-nginx" -t > /dev/null 2>&1; then
+			cp -f "$HESTIA/nginx/conf/nginx.conf.pre-mvc.bak" "$HESTIA/nginx/conf/nginx.conf"
+		fi
+	fi
+fi
+
+# Clean up obsolete legacy web directories replaced by MVC router and web/views/
+for legacy_dir in add api bulk copy css delete download edit error generate images js list locale login logout move reset reset2fa restart schedule search start stop suspend templates unsuspend update webfonts; do
+	if [ -d "$HESTIA/web/$legacy_dir" ]; then
+		rm -rf "$HESTIA/web/$legacy_dir"
+	fi
+done
+rm -rf "$HESTIA/web/src/vendor" "$HESTIA/web/inc/vendor" "$HESTIA/web/src/autoload.php" "$HESTIA/web/src/init.php"
+
 # Run upgrades of dependencies
 source_conf "$HESTIA_BACKUP/upgrade.conf"
 

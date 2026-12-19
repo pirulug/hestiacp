@@ -28,18 +28,18 @@ nbproject/project.xml
 .env
 
 # Distribution CSS
-web/css/themes/
+web/views/css/themes/
 
 # Distribution JS
-web/js/dist/
+web/views/js/dist/
 
 # Composer
 composer.phar
 test/vendor/
 # PHPMailer
-web/inc/vendor/
+web/vendor/
 # Quick install
-web/src/vendor/
+
 .phpunit.result.cache
 
 # vitepress build output

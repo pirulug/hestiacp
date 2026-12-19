@@ -1,47 +1,26 @@
 <?php
-// Functions for internationalization
-// I18N support information here
+// Spanish-only UI helpers (web/locale removed)
 
-putenv("LANGUAGE=" . detect_user_language());
-setlocale(LC_ALL, "en_US.UTF-8", "C.UTF-8", "C");
+setlocale(LC_ALL, "es_ES.UTF-8", "en_US.UTF-8", "C.UTF-8", "C");
 
-$domain = "hestiacp";
-$localedir = "/usr/local/hestia/web/locale";
-bindtextdomain($domain, $localedir);
-textdomain($domain);
-
-/**
- * Detects user language from Accept-Language HTTP header.
- * @param string Fallback language (default: 'en')
- * @return string Language code (such as 'en' and 'ja')
- */
 function detect_user_language() {
-	if (!empty($_SESSION["language"])) {
-		return $_SESSION["language"];
-	} elseif (!empty($_SESSION["LANGUAGE"])) {
-		return $_SESSION["LANGUAGE"];
-	} else {
-		return "en";
-	}
+	return "es";
 }
-/**
- * Translate ISO2 to "Language"
- * nl = Dutch, de = German
- * @param string iso2 code
- * @return string Language
- */
+
 function translate_json($string) {
-	$json = file_get_contents($_SERVER["DOCUMENT_ROOT"] . "/locale/languages.json");
-	$json_a = json_decode($json, true);
-	return $json_a[$string][0] . " (" . $json_a[$string . "_locale"][0] . ")";
+	if ($string === "es") {
+		return "Español (Spanish)";
+	}
+	return strtoupper((string) $string);
 }
+
 /**
- * Support translation strings that contains html
+ * Support translation strings that contain {placeholder} HTML tags.
  */
 function htmlify_trans($string, $closingTag) {
 	$arguments = func_get_args();
 	return preg_replace_callback(
-		"/{(.*?)}/", // Ungreedy (*?)
+		"/{(.*?)}/",
 		function ($matches) use ($arguments, $closingTag) {
 			static $i = 1;
 			$i++;
@@ -75,10 +54,5 @@ function translate_email($string, $replace) {
 	}
 	return str_replace($array1, $array2, $string);
 }
-/**
- * Detects user language .
- * @param string Fallback language (default: 'en')
- * @return string Language code (such as 'en' and 'ja')
- */
 
 function detect_login_language() {}

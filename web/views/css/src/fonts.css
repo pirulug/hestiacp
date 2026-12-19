@@ -1,0 +1,5 @@
+/* Fontsource Variable Fonts (Manrope + Fira Code)
+   ========================================================================== */
+
+@import url("node:@fontsource-variable/manrope/index.css");
+@import url("node:@fontsource-variable/fira-code/index.css");

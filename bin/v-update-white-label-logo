@@ -27,52 +27,52 @@ source_conf "$HESTIA/conf/hestia.conf"
 #----------------------------------------------------------#
 
 if [ "$reset" = "yes" ]; then
-	rm -rf "$HESTIA/web/images/custom/"
+	rm -rf "$HESTIA/web/views/images/custom/"
 fi
 
-if [ -f "$HESTIA/web/images/custom/logo.svg" ]; then
-	cp -f "$HESTIA/web/images/custom/logo.svg" "$HESTIA/web/images/logo.svg"
-elif [ ! -f "$HESTIA/web/images/custom/logo.svg" ] && [ "$download" = "yes" ]; then
-	download_file "https://raw.githubusercontent.com/pirulug/hestiacp/main/web/images/logo.svg" "$HESTIA/web/images/logo.svg"
+if [ -f "$HESTIA/web/views/images/custom/logo.svg" ]; then
+	cp -f "$HESTIA/web/views/images/custom/logo.svg" "$HESTIA/web/views/images/logo.svg"
+elif [ ! -f "$HESTIA/web/views/images/custom/logo.svg" ] && [ "$download" = "yes" ]; then
+	download_file "https://raw.githubusercontent.com/pirulug/hestiacp/main/web/images/logo.svg" "$HESTIA/web/views/images/logo.svg"
 fi
 
-if [ -f "$HESTIA/web/images/custom/logo-white.svg" ]; then
-	cp -f "$HESTIA/web/images/custom/logo-white.svg" "$HESTIA/web/images/logo-white.svg"
+if [ -f "$HESTIA/web/views/images/custom/logo-white.svg" ]; then
+	cp -f "$HESTIA/web/views/images/custom/logo-white.svg" "$HESTIA/web/views/images/logo-white.svg"
 fi
 
-if [ -f "$HESTIA/web/images/custom/logo-dark.svg" ]; then
-	cp -f "$HESTIA/web/images/custom/logo-dark.svg" "$HESTIA/web/images/logo-dark.svg"
+if [ -f "$HESTIA/web/views/images/custom/logo-dark.svg" ]; then
+	cp -f "$HESTIA/web/views/images/custom/logo-dark.svg" "$HESTIA/web/views/images/logo-dark.svg"
 fi
 
-if [ -f "$HESTIA/web/images/custom/logo.png" ]; then
-	cp -f "$HESTIA/web/images/custom/logo.png" "$HESTIA/web/images/logo.png"
-elif [ ! -f "$HESTIA/web/images/custom/logo.png" ] && [ "$download" = "yes" ]; then
-	download_file "https://raw.githubusercontent.com/pirulug/hestiacp/main/web/images/logo.png" "$HESTIA/web/images/logo.png"
+if [ -f "$HESTIA/web/views/images/custom/logo.png" ]; then
+	cp -f "$HESTIA/web/views/images/custom/logo.png" "$HESTIA/web/views/images/logo.png"
+elif [ ! -f "$HESTIA/web/views/images/custom/logo.png" ] && [ "$download" = "yes" ]; then
+	download_file "https://raw.githubusercontent.com/pirulug/hestiacp/main/web/images/logo.png" "$HESTIA/web/views/images/logo.png"
 fi
 
-if [ -f "$HESTIA/web/images/custom/logo-header.svg" ]; then
-	cp -f "$HESTIA/web/images/custom/logo-header.svg" "$HESTIA/web/images/logo-header.svg"
-elif [ ! -f "$HESTIA/web/images/custom/logo-header.svg" ] && [ "$download" = "yes" ]; then
-	download_file "https://raw.githubusercontent.com/pirulug/hestiacp/main/web/images/logo-header.svg" "$HESTIA/web/images/logo-header.svg"
+if [ -f "$HESTIA/web/views/images/custom/logo-header.svg" ]; then
+	cp -f "$HESTIA/web/views/images/custom/logo-header.svg" "$HESTIA/web/views/images/logo-header.svg"
+elif [ ! -f "$HESTIA/web/views/images/custom/logo-header.svg" ] && [ "$download" = "yes" ]; then
+	download_file "https://raw.githubusercontent.com/pirulug/hestiacp/main/web/images/logo-header.svg" "$HESTIA/web/views/images/logo-header.svg"
 fi
 
-if [ -f "$HESTIA/web/images/custom/logo-header-white.svg" ]; then
-	cp -f "$HESTIA/web/images/custom/logo-header-white.svg" "$HESTIA/web/images/logo-header-white.svg"
+if [ -f "$HESTIA/web/views/images/custom/logo-header-white.svg" ]; then
+	cp -f "$HESTIA/web/views/images/custom/logo-header-white.svg" "$HESTIA/web/views/images/logo-header-white.svg"
 fi
 
-if [ -f "$HESTIA/web/images/custom/logo-header-dark.svg" ]; then
-	cp -f "$HESTIA/web/images/custom/logo-header-dark.svg" "$HESTIA/web/images/logo-header-dark.svg"
+if [ -f "$HESTIA/web/views/images/custom/logo-header-dark.svg" ]; then
+	cp -f "$HESTIA/web/views/images/custom/logo-header-dark.svg" "$HESTIA/web/views/images/logo-header-dark.svg"
 fi
 
-if [ -f "$HESTIA/web/images/custom/favicon.png" ]; then
-	cp -f "$HESTIA/web/images/custom/favicon.png" "$HESTIA/web/images/favicon.png"
-elif [ ! -f "$HESTIA/web/images/custom/favicon.png" ] && [ "$download" = "yes" ]; then
-	download_file "https://raw.githubusercontent.com/pirulug/hestiacp/main/web/images/favicon.png" "$HESTIA/web/images/favicon.png"
+if [ -f "$HESTIA/web/views/images/custom/favicon.png" ]; then
+	cp -f "$HESTIA/web/views/images/custom/favicon.png" "$HESTIA/web/views/images/favicon.png"
+elif [ ! -f "$HESTIA/web/views/images/custom/favicon.png" ] && [ "$download" = "yes" ]; then
+	download_file "https://raw.githubusercontent.com/pirulug/hestiacp/main/web/images/favicon.png" "$HESTIA/web/views/images/favicon.png"
 fi
 
-if [ -f "$HESTIA/web/images/custom/favicon.ico" ]; then
-	cp -f "$HESTIA/web/images/custom/favicon.ico" "$HESTIA/web/favicon.ico"
-elif [ ! -f "$HESTIA/web/images/custom/favicon.ico" ] && [ "$download" = "yes" ]; then
+if [ -f "$HESTIA/web/views/images/custom/favicon.ico" ]; then
+	cp -f "$HESTIA/web/views/images/custom/favicon.ico" "$HESTIA/web/favicon.ico"
+elif [ ! -f "$HESTIA/web/views/images/custom/favicon.ico" ] && [ "$download" = "yes" ]; then
 	download_file "https://raw.githubusercontent.com/pirulug/hestiacp/main/web/favicon.ico" "$HESTIA/web/favicon.ico"
 fi
 
