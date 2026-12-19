@@ -33,7 +33,7 @@ class MediaWikiSetup extends BaseSetup {
                 "template" => "default",
             ],
             "php" => [
-                "supported" => ["8.3", "8.4", "8.5"],
+                "supported" => ["8.3", "8.4", "8.5", "8.6"],
             ],
         ],
     ];

@@ -35,7 +35,7 @@ class CastopodSetup extends BaseSetup {
                 "template" => "castopod",
             ],
             "php" => [
-                "supported" => ["8.1", "8.2", "8.3", "8.4", "8.5"],
+                "supported" => ["8.1", "8.2", "8.3", "8.4", "8.5", "8.6"],
             ],
         ],
     ];

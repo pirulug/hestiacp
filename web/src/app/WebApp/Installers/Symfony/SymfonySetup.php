@@ -27,7 +27,7 @@ class SymfonySetup extends BaseSetup {
                 "template" => "symfony4-5",
             ],
             "php" => [
-                "supported" => ["8.4", "8.5"],
+                "supported" => ["8.4", "8.5", "8.6"],
             ],
         ],
     ];
