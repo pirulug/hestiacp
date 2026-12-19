@@ -384,7 +384,16 @@ fi
 if [[ -n "$BUILD_RELEASE" ]]; then
 	_build_release=" ($BUILD_RELEASE)"
 fi
-echo "Build version ${BUILD_VER}${_build_release}, with Nginx version $NGINX_V, PHP version $PHP_V and Web Terminal version $WEB_TERMINAL_V"
+echo "============================================================================="
+echo "  PirulugCP - Compilador de Paquetes"
+echo "============================================================================="
+echo "  Version panel : ${BUILD_VER}${_build_release}"
+echo "  Nginx interno : $NGINX_V"
+echo "  PHP interno   : $PHP_V"
+echo "  Web Terminal  : $WEB_TERMINAL_V"
+echo "  Arquitectura  : $BUILD_ARCH"
+echo "  Directorio    : $BUILD_DIR"
+echo "============================================================================="
 
 HESTIA_V="${BUILD_VER}_${BUILD_ARCH}"
 # List of supported OS releases for Hestia used for crossbuilding.
@@ -410,9 +419,9 @@ if [ "$dontinstalldeps" != 'true' ]; then
 	# Install needed software
 	# Set package dependencies for compiling
 	SOFTWARE='wget tar git curl ca-certificates build-essential libxml2-dev libz-dev libzip-dev libgmp-dev libcurl4-openssl-dev unzip openssl libssl-dev pkg-config libsqlite3-dev libonig-dev lsb-release'
-	echo "Updating system APT repositories..."
+	echo "[1/5] Actualizando repositorios APT del sistema..."
 	apt-get -qq update
-	echo "Installing dependencies for compilation..."
+	echo "[2/5] Instalando dependencias necesarias para la compilacion..."
 	apt-get -qq install -y $SOFTWARE
 
 	# In a minimal/freshly-debootstrapped chroot, dpkg trigger processing
@@ -430,7 +439,7 @@ if [ "$dontinstalldeps" != 'true' ]; then
 		curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
 	fi
 
-	echo "Installing Node.js..."
+	echo "[3/5] Verificando e instalando Node.js (rama 26.x)..."
 	apt-get -qq update > /dev/null
 	apt-get -qq install -y nodejs
 
@@ -840,7 +849,7 @@ if [ "$HESTIA_B" = true ]; then
 		supported_os=$(get_distro_suffix)
 	fi
 
-	echo "Building Hestia Control Panel package..."
+	echo "[4/5] Compilando paquete principal de PirulugCP (${BUILD_VER} / ${arch} / ${supported_os})..."
 
 	BUILD_DIR_HESTIA=$BUILD_DIR/hestia_$HESTIA_V
 
@@ -871,18 +880,21 @@ if [ "$HESTIA_B" = true ]; then
 
 	# Build web and move needed directories
 	cd $BUILD_DIR/hestiacp-$branch_dash
+	echo "  -> Instalando dependencias npm (npm ci)..."
 	npm ci --ignore-scripts
+	echo "  -> Compilando assets web (JS, CSS y fuentes Fontsource)..."
 	npm run build
 	CARGO_BIN=$(command -v cargo 2> /dev/null || ([ -x "/root/.cargo/bin/cargo" ] && echo "/root/.cargo/bin/cargo") || true)
 	if [ -f "src/rust/hestia-core/Cargo.toml" ] && [ -n "$CARGO_BIN" ]; then
-		echo "Building hestia-core Rust binary..."
+		echo "  -> Compilando binario nativo Rust hestia-core (modo release)..."
 		"$CARGO_BIN" build --release --manifest-path src/rust/hestia-core/Cargo.toml
 		if [ -f "src/rust/hestia-core/target/release/hestia-core" ]; then
 			cp -f src/rust/hestia-core/target/release/hestia-core bin/hestia-core
 			chmod +x bin/hestia-core
+			echo "  -> Binario hestia-core generado: $(du -h bin/hestia-core | cut -f1)"
 		fi
 	elif [ -f "src/rust/hestia-core/Cargo.toml" ]; then
-		echo "Warning: cargo not found; skipping hestia-core Rust binary (Bash/PHP fallbacks will be used)."
+		echo "  [!] Aviso: cargo no encontrado; se omite hestia-core (se usaran respaldos Bash/PHP)."
 	fi
 	for BUILD_ARCH in $arch; do
 		for os in $supported_os; do
@@ -912,7 +924,7 @@ if [ "$HESTIA_B" = true ]; then
 			chmod +x $BUILD_DIR_HESTIA/DEBIAN/postinst
 			chmod +x $BUILD_DIR_HESTIA/DEBIAN/preinst
 
-			echo Building Hestia DEB
+			echo "  -> Empaquetando archivo .deb de PirulugCP (${os} / ${BUILD_ARCH})..."
 			build_deb $BUILD_DIR_HESTIA
 
 			# clear up the source folder
@@ -933,8 +945,9 @@ fi
 
 if [ "$install" = 'yes' ] || [ "$install" = 'y' ] || [ "$install" = 'true' ]; then
 	# Install all available packages
-	echo "Installing packages..."
+	echo "[5/5] Instalando paquetes .deb generados en el sistema..."
 	for i in $DEB_DIR/*.deb; do
+		echo "  -> Instalando $(basename "$i")..."
 		dpkg -i $i
 		if [ $? -ne 0 ]; then
 			exit 1

@@ -35,7 +35,7 @@ is_debug_build() {
 upgrade_health_check() {
 
 	echo "============================================================================="
-	echo "[ ! ] Performing system health check before proceeding with installation...  "
+	echo "[ ! ] Verificando estado e integridad del sistema antes de actualizar..."
 	# Perform basic health check against hestia.conf to ensure that
 	# system variables exist and are set to expected defaults.
 
@@ -43,102 +43,92 @@ upgrade_health_check() {
 		export VERSION="1.1.0"
 		$BIN/v-change-sys-config-value 'VERSION' "$VERSION"
 		echo
-		echo "[ ! ] Unable to detect installed version of Hestia Control Panel."
-		echo "      Setting default version to $VERSION and processing upgrade steps."
+		echo "[ ! ] No se pudo detectar la version instalada de PirulugCP."
+		echo "      Estableciendo version base $VERSION y aplicando pasos de actualizacion."
 		echo
 	fi
 
 	syshealth_repair_system_config
 
-	echo "[ * ] Health check complete. Starting upgrade from $VERSION to $new_version..."
+	echo "[ * ] Verificacion completada. Iniciando actualizacion de $VERSION a $new_version..."
 	echo "============================================================================="
 }
 
 upgrade_welcome_message() {
 	echo
-	echo '                  _   _           _   _        ____ ____                      '
-	echo '                 | | | | ___  ___| |_(_) __ _ / ___|  _ \                     '
-	echo '                 | |_| |/ _ \/ __| __| |/ _` | |   | |_) |                    '
-	echo '                 |  _  |  __/\__ \ |_| | (_| | |___|  __/                     '
-	echo '                 |_| |_|\___||___/\__|_|\__,_|\____|_|                        '
+	echo '           ____  _            _             ____ ____                         '
+	echo '          |  _ \(_)_ __ _   _| |_   _  __ _/ ___|  _ \                        '
+	echo '          | |_) | | '\''__| | | | | | | |/ _` | |   | |_) |                      '
+	echo '          |  __/| | |  | |_| | | |_| | (_| | |___|  __/                       '
+	echo '          |_|   |_|_|   \__,_|_|\__,_|\__, |\____|_|                          '
+	echo '                                      |___/                                   '
 	echo "                                                                              "
-	echo "                    Hestia Control Panel Software Update                      "
+	echo "                     Actualizacion de Software PirulugCP                      "
 	echo "                               Version: ${DISPLAY_VER}"
 	if [[ "$new_version" =~ "beta" ]]; then
-		echo "                                BETA RELEASE                                 "
+		echo "                                VERSION BETA                                 "
 	fi
 	if [[ "$new_version" =~ "alpha" ]]; then
-		echo "                            DEVELOPMENT SNAPSHOT                             "
-		echo "                      NOT INTENDED FOR PRODUCTION USE                        "
-		echo "                            USE AT YOUR OWN RISK                             "
+		echo "                           COMPILACION DE DESARROLLO                         "
+		echo "                           NO APTA PARA PRODUCCION                           "
+		echo "                            USE BAJO SU PROPIO RIESGO                        "
 	fi
 	echo
 	echo "============================================================================="
 	echo
-	echo "[ ! ] IMPORTANT INFORMATION:                                                 "
+	echo "[ ! ] INFORMACION IMPORTANTE:"
 	echo
-	echo "Default configuration files and templates may be modified or replaced        "
-	echo "during the upgrade process. You may restore these files from:                "
+	echo "Los archivos de configuracion y plantillas predeterminadas pueden ser"
+	echo "modificados o reemplazados durante la actualizacion. Puede restaurarlos desde:"
 	echo ""
-	echo "Backup directory: $HESTIA_BACKUP/"
-	echo "Installation log: $LOG"
+	echo "Directorio de respaldo : $HESTIA_BACKUP/"
+	echo "Registro de instalacion: $LOG"
 }
 
 upgrade_welcome_message_log() {
 	echo "============================================================================="
-	echo "Hestia Control Panel Software Update Log"
+	echo "Registro de Actualizacion de PirulugCP"
 	echo "============================================================================="
 	echo
-	echo "OPERATING SYSTEM:      $OS_TYPE ($OS_VERSION)"
-	echo "CURRENT VERSION:       $VERSION"
-	echo "NEW VERSION:           $new_version"
-	echo "RELEASE BRANCH:        $RELEASE_BRANCH"
+	echo "SISTEMA OPERATIVO : $OS_TYPE ($OS_VERSION)"
+	echo "VERSION ACTUAL    : $VERSION"
+	echo "NUEVA VERSION     : $new_version"
+	echo "RAMA DE CODIGO    : $RELEASE_BRANCH"
 	if [[ "$new_version" =~ "alpha" ]]; then
-		echo "BUILD TYPE:            Development snapshot"
+		echo "TIPO DE COMPILAC. : Desarrollo"
 	elif [[ "$new_version" =~ "beta" ]]; then
-		echo "BUILD TYPE:            Beta release"
+		echo "TIPO DE COMPILAC. : Beta"
 	else
-		echo "BUILD TYPE:            Production release"
+		echo "TIPO DE COMPILAC. : Produccion"
 	fi
 	echo
-	echo "INSTALLER OPTIONS:"
+	echo "OPCIONES DE ACTUALIZACION:"
 	echo "============================================================================="
-	echo "Send email notification on upgrade complete:      $UPGRADE_SEND_EMAIL"
-	echo "Send installed log output to admin email:         $UPGRADE_SEND_EMAIL_LOG"
+	echo "Enviar correo al finalizar actualizacion : $UPGRADE_SEND_EMAIL"
+	echo "Adjuntar registro al correo de admin     : $UPGRADE_SEND_EMAIL_LOG"
 	echo
 }
 
 upgrade_step_message() {
 	echo
-	echo "[ - ] Now applying patches and updates for version v$version_step..."
+	echo "[ - ] Aplicando parches y migraciones para la version v$version_step..."
 }
 
 upgrade_complete_message() {
 	# Echo message to console output
 	echo "============================================================================="
 	echo
-	echo "Upgrade complete! If you encounter any issues or find a bug,                 "
-	echo "please take a moment to report it to us on GitHub at the URL below:          "
-	echo "https://github.com/hestiacp/hestiacp/issues                                  "
+	echo "Actualizacion de PirulugCP completada correctamente (v${DISPLAY_VER})."
 	echo
-	echo "Read the release notes to learn about new fixes and features:                "
-	echo "https://github.com/hestiacp/hestiacp/blob/release/CHANGELOG.md               "
+	echo "Repositorio y notas de cambios:"
+	echo "  GitHub    : https://github.com/pirulug/hestiacp"
+	echo "  Changelog : https://github.com/pirulug/hestiacp/blob/main/CHANGELOG.md"
+	echo "  Incidenc. : https://github.com/pirulug/hestiacp/issues"
 	echo
-	echo "We hope that you enjoy using this version of Hestia Control Panel,           "
-	echo "have a wonderful day!                                                        "
+	echo "Respaldo de configuracion : $HESTIA_BACKUP/"
+	echo "Registro completo         : $LOG"
 	echo
-	echo "Sincerely,                                                                   "
-	echo "The Hestia Control Panel development team                                    "
-	echo
-	echo "Web:      https://www.hestiacp.com/                                          "
-	echo "Docs:     https://docs.hestiacp.com/										   "
-	echo "Forum:    https://forum.hestiacp.com/                                        "
-	echo "GitHub:   https://github.com/hestiacp/hestiacp/                              "
-	echo
-	echo "Help support the Hestia Control Panel project by donating via PayPal:        "
-	echo "https://www.hestiacp.com/donate                                              "
-	echo
-	echo "Made with love & pride by the open-source community around the world.        "
+	echo "PirulugCP - Panel de Control Optimizado"
 	echo
 	echo "============================================================================="
 	echo
@@ -147,17 +137,16 @@ upgrade_complete_message() {
 upgrade_complete_message_log() {
 	echo
 	echo "============================================================================="
-	echo "UPGRADE COMPLETE.                                                            "
-	echo "Please report any issues on GitHub:                                          "
-	echo "https://github.com/hestiacp/hestiacp/issues                                  "
+	echo "ACTUALIZACION DE PIRULUGCP COMPLETADA."
+	echo "Repositorio: https://github.com/pirulug/hestiacp"
 	echo "============================================================================="
 	echo
-	$BIN/v-log-action "system" "Info" "Updates" "Update installed (Version: $new_version)."
+	$BIN/v-log-action "system" "Info" "Updates" "Actualizacion de PirulugCP instalada (Version: $new_version)."
 }
 
 upgrade_cleanup_message() {
 	echo "============================================================================="
-	echo "Installation tasks complete, performing clean-up...                          "
+	echo "[ * ] Tareas de instalacion completadas, ejecutando limpieza y reconstruccion..."
 	echo "============================================================================="
 }
 
@@ -186,14 +175,11 @@ upgrade_send_notification_to_panel() {
 	fi
 	# Add notification to panel if variable is set to true or is not set
 	if [[ "$new_version" =~ "alpha" ]]; then
-		# Send notifications for development releases
-		$BIN/v-add-user-notification "$ROOT_USER" 'Development snapshot installed' '<p><span class="u-text-bold">Version:</span> '$new_version'<br><span class="u-text-bold">Code Branch:</span> '$RELEASE_BRANCH'</p><p>Please report any bugs by <a href="https://github.com/hestiacp/hestiacp/issues" target="_blank">opening an issue on GitHub</a>, and feel free to share your feedback on our <a href="https://forum.hestiacp.com" target="_blank">discussion forum</a>.</p><p><i class="fas fa-heart icon-red"></i> The Hestia Control Panel development team</p>'
+		$BIN/v-add-user-notification "$ROOT_USER" 'Compilacion de desarrollo instalada' '<p><span class="u-text-bold">Version:</span> '$new_version'<br><span class="u-text-bold">Rama:</span> '$RELEASE_BRANCH'</p><p>Reporta incidencias en <a href="https://github.com/pirulug/hestiacp/issues" target="_blank">GitHub</a>.</p><p>Equipo de PirulugCP</p>'
 	elif [[ "$new_version" =~ "beta" ]]; then
-		# Send feedback notification for beta releases
-		$BIN/v-add-user-notification "$ROOT_USER" 'Thank you for testing Hestia Control Panel '$new_version'.' '<p>Please share your feedback with our development team through our <a href="https://forum.hestiacp.com" target="_blank">discussion forum</a>.</p><p>Found a bug? <a href="https://github.com/hestiacp/hestiacp/issues" target="_blank">Open an issue on GitHub</a>!</p><p><i class="fas fa-heart icon-red"></i> The Hestia Control Panel development team</p>'
+		$BIN/v-add-user-notification "$ROOT_USER" 'Gracias por probar PirulugCP '$new_version'.' '<p>Reporta cualquier incidencia en <a href="https://github.com/pirulug/hestiacp/issues" target="_blank">GitHub</a>.</p><p>Equipo de PirulugCP</p>'
 	else
-		# Send normal upgrade complete notification for stable releases
-		$BIN/v-add-user-notification "$ROOT_USER" 'Upgrade complete' '<p>Hestia Control Panel has been updated to <span class="u-text-bold">v'$new_version'</span>.</p><p><a href="https://github.com/hestiacp/hestiacp/blob/release/CHANGELOG.md" target="_blank">View release notes</a></p><p>Please report any bugs by <a href="https://github.com/hestiacp/hestiacp/issues" target="_blank">opening an issue on GitHub</a>.</p><p class="u-text-bold">Have a wonderful day!</p><p><i class="fas fa-heart icon-red"></i> The Hestia Control Panel development team</p>'
+		$BIN/v-add-user-notification "$ROOT_USER" 'Actualizacion completada' '<p>PirulugCP se ha actualizado a <span class="u-text-bold">v'$new_version'</span>.</p><p><a href="https://github.com/pirulug/hestiacp/blob/main/CHANGELOG.md" target="_blank">Ver notas de cambios</a></p><p>Equipo de PirulugCP</p>'
 	fi
 }
 
@@ -212,14 +198,14 @@ upgrade_send_notification_to_email() {
 		touch $message_tmp_file
 
 		# Write message to file
-		echo "$HOSTNAME has been upgraded from Hestia Control Panel v$VERSION to v${new_version}." >> $message_tmp_file
-		echo "Installation log: $LOG" >> $message_tmp_file
+		echo "$HOSTNAME ha sido actualizado a PirulugCP v${new_version} (desde v$VERSION)." >> $message_tmp_file
+		echo "Registro de instalacion: $LOG" >> $message_tmp_file
 		echo "" >> $message_tmp_file
 
 		# Check for additional upgrade notes from update scripts.
 		if [[ -f "$HESTIA_BACKUP/message.log" ]]; then
 			echo "===================================================" >> $message_tmp_file
-			echo "The upgrade script has generated additional notifications, which must be heeded urgently:" >> $message_tmp_file
+			echo "El proceso de actualizacion genero avisos adicionales:" >> $message_tmp_file
 			echo "" >> $message_tmp_file
 			cat $HESTIA_BACKUP/message.log >> $message_tmp_file
 			echo "" >> $message_tmp_file
@@ -227,19 +213,13 @@ upgrade_send_notification_to_email() {
 			echo "" >> $message_tmp_file
 		fi
 
-		echo "What's new: https://github.com/hestiacp/hestiacp/blob/$RELEASE_BRANCH/CHANGELOG.md" >> $message_tmp_file
-		echo >> $message_tmp_file
-		echo "What to do if you run into issues:" >> $message_tmp_file
-		echo "- Check our forums for possible solutions: https://forum.hestiacp.com" >> $message_tmp_file
-		echo "- File an issue report on GitHub: https://github.com/hestiacp/hestiacp/issues" >> $message_tmp_file
-		echo "" >> $message_tmp_file
-		echo "Help support the Hestia Control Panel project by donating via PayPal: https://www.hestiacp.com/donate" >> $message_tmp_file
+		echo "Novedades: https://github.com/pirulug/hestiacp/blob/main/CHANGELOG.md" >> $message_tmp_file
+		echo "Incidencias: https://github.com/pirulug/hestiacp/issues" >> $message_tmp_file
 		echo "===================================================" >> $message_tmp_file
-		echo "Have a wonderful day," >> $message_tmp_file
-		echo "The Hestia Control Panel development team" >> $message_tmp_file
+		echo "PirulugCP" >> $message_tmp_file
 
 		# Read back message from file and pass through to sendmail
-		cat $message_tmp_file | $send_mail -s "Update Installed - v${new_version}" $admin_email
+		cat $message_tmp_file | $send_mail -s "PirulugCP actualizado - v${new_version}" $admin_email
 		rm -f $message_tmp_file
 	fi
 }
@@ -359,7 +339,7 @@ upgrade_init_logging() {
 
 upgrade_start_backup() {
 	echo "============================================================================="
-	echo "[ * ] Backing up existing templates and configuration files..."
+	echo "[ * ] Respaldando plantillas y archivos de configuracion existentes..."
 	if [ "$DEBUG_MODE" = "true" ]; then
 		echo "      - Packages"
 	fi
@@ -527,8 +507,8 @@ upgrade_start_routine() {
 		upgrade_refresh_config
 	else
 		echo ""
-		echo "[ ! ] The latest version of Hestia Control Panel is already installed."
-		echo "      Verifying configuration..."
+		echo "[ ! ] La ultima version de PirulugCP ya esta instalada ($new_version)."
+		echo "      Verificando configuracion y dependencias..."
 		echo ""
 		if [ -e "$HESTIA/install/upgrade/versions/$VERSION.sh" ]; then
 			source $HESTIA/install/upgrade/versions/$VERSION.sh
@@ -575,7 +555,7 @@ upgrade_cloudflare_ip() {
 		if [ -n "$cf_ips" ] && [ "$(echo "$cf_ips" | jq -r '.success//""')" = "true" ]; then
 			cf_inc="/etc/nginx/conf.d/cloudflare.inc"
 
-			echo "[ * ] Updating Cloudflare IP Ranges for NGINX..."
+			echo "[ * ] Actualizando rangos de IP de Cloudflare para NGINX..."
 			echo "# Cloudflare IP Ranges" > $cf_inc
 			echo "" >> $cf_inc
 			echo "# IPv4" >> $cf_inc
@@ -623,7 +603,7 @@ upgrade_phpmyadmin() {
 	if [ -n "$(echo $DB_SYSTEM | grep -w 'mysql')" ]; then
 		pma_version=$(jq -r .version /usr/share/phpmyadmin/package.json)
 		if version_ge "$pma_version" "$pma_v"; then
-			echo "[ * ] phpMyAdmin is up to date (${pma_version})..."
+			echo "[ * ] phpMyAdmin actualizado (version ${pma_version})..."
 			# Update permissions
 			if [ -e /var/lib/phpmyadmin/blowfish_secret.inc.php ]; then
 				chown root:hestiamail /var/lib/phpmyadmin/blowfish_secret.inc.php
@@ -690,7 +670,7 @@ upgrade_filemanager() {
 			$BIN/v-delete-sys-filemanager quiet yes
 			$BIN/v-add-sys-filemanager quiet
 		else
-			echo "[ * ] File Manager is up to date ($fm_v)..."
+			echo "[ * ] Gestor de archivos actualizado (version $fm_v)..."
 
 			if [ "$UPGRADE_UPDATE_FILEMANAGER_CONFIG" = "true" ]; then
 				if [ -e "$HESTIA/web/fm/configuration.php" ]; then
@@ -758,7 +738,7 @@ upgrade_roundcube() {
 						"$BIN"/v-add-sys-roundcube || echo "[ ! ] Error upgrading Roundcube $rc_v"
 					fi
 				else
-					echo "[ * ] Roundcube is up to date ($rc_v)..."
+					echo "[ * ] Roundcube actualizado (version $rc_v)..."
 				fi
 			fi
 		fi
@@ -771,13 +751,13 @@ upgrade_snappymail() {
 			echo "[ ! ] Upgrading SnappyMail to version $sm_v..."
 			$BIN/v-add-sys-snappymail
 		else
-			echo "[ * ] SnappyMail is up to date ($sm_v)..."
+			echo "[ * ] SnappyMail actualizado (version $sm_v)..."
 		fi
 	fi
 }
 
 upgrade_dependencies() {
-	echo "[ ! ] Update Hestia PHP dependencies..."
+	echo "[ ! ] Actualizando dependencias PHP de PirulugCP (Composer)..."
 	$BIN/v-add-sys-dependencies
 }
 
@@ -870,7 +850,7 @@ upgrade_replace_default_config() {
 
 upgrade_restart_services() {
 	if [ "$UPGRADE_RESTART_SERVICES" = "true" ]; then
-		echo "[ * ] Restarting services..."
+		echo "[ * ] Reiniciando servicios del sistema..."
 		sleep 2
 		if [ -n "$MAIL_SYSTEM" ]; then
 			if [ "$DEBUG_MODE" = "true" ]; then

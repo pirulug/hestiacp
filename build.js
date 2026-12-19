@@ -26,9 +26,9 @@ async function buildJS() {
 			sourcemap: true,
 			external: externalPackages,
 		});
-		console.log('✅ JavaScript build completed for', inputPath);
+		console.log(`[JS]  Compilado: ./web/views/js/dist/main.min.js (desde ${inputPath})`);
 	} catch (error) {
-		console.error('❌ Error building JavaScript:', error);
+		console.error('[ERROR] Error al compilar JavaScript:', error);
 		process.exit(1);
 	}
 }
@@ -46,12 +46,12 @@ async function buildExternalJS() {
 				format: 'esm',
 				mainFields: ['main'],
 			});
-			console.log(`✅ Dependency build completed for ${pkg}`);
+			console.log(`[JS]  Dependencia compilada: ${pkg} -> ${outputPath}`);
 		});
 
 		await Promise.all(buildPromises);
 	} catch (error) {
-		console.error('❌ Error building external packages:', error);
+		console.error('[ERROR] Error al compilar dependencias externas:', error);
 		process.exit(1);
 	}
 }
@@ -126,9 +126,9 @@ async function processCSS(inputFile, outputFile) {
 		});
 		await fs.writeFile(outputFile, bundle.code);
 		await fs.writeFile(`${outputFile}.map`, bundle.map);
-		console.log(`✅ CSS build completed for ${inputFile}`);
+		console.log(`[CSS] Compilado: ${outputFile} (desde ${inputFile})`);
 	} catch (error) {
-		console.error(`❌ Error processing CSS for ${inputFile}:`, error);
+		console.error(`[ERROR] Error al procesar CSS para ${inputFile}:`, error);
 		process.exit(1);
 	}
 }
@@ -186,11 +186,11 @@ async function ensureDir(dir) {
 
 // Build all assets
 async function build() {
-	console.log('🚀 Building JS and CSS...');
+	console.log('[PirulugCP] Iniciando compilacion de assets JS, CSS y fuentes...');
 	await buildJS();
 	await buildExternalJS();
 	await buildCSS();
-	console.log('🎉 Build completed.');
+	console.log('[OK]  Compilacion de assets de PirulugCP finalizada.');
 }
 
 // Execute build
