@@ -30,9 +30,9 @@
 					<div class="alert alert-info u-mb10" role="alert">
 						<i class="bi bi-info-lg"></i>
 						<div>
-							<p class="u-mb10"><?= tohtml( "¡Advertencia de pérdida de datos!") ?></p>
-							<p class="u-mb10"><?= tohtml( "Su carpeta web ya tiene archivos subidos a ella. El instalador sobrescribirá sus archivos y/o la instalación podría fallar.") ?></p>
-							<p><?php echo sprintf("Por favor, asegúrate de que ~/web/%s/public_html esté vacio!", $v_domain); ?></p>
+							<p class="u-mb10"><?= tohtml("Advertencia de pérdida de datos") ?></p>
+							<p class="u-mb10"><?= tohtml("Su carpeta web ya tiene archivos subidos a ella. El instalador sobrescribirá sus archivos y/o la instalación podría fallar.") ?></p>
+							<p><?= tohtml(sprintf("Asegúrate de que ~/web/%s/public_html esté vacío antes de continuar.", $v_domain)) ?></p>
 						</div>
 					</div>
 				<?php } ?>

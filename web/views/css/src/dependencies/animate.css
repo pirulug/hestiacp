@@ -47,6 +47,13 @@
 	animation-name: swing;
 }
 
+@media (prefers-reduced-motion: reduce) {
+	.animate__animated {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+	}
+}
+
 @keyframes swing {
 	20% {
 		transform: rotate3d(0, 0, 1, 15deg);

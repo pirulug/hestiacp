@@ -9,7 +9,7 @@
 				<a href="https://github.com/settings/installations/<?= tohtml($github_user["INSTALLATION_ID"] ?? "") ?>" target="_blank" rel="noopener noreferrer" class="button button-secondary">
 					<i class="bi bi-sliders icon-orange"></i><?= tohtml("Administrar repositorios en GitHub") ?>
 				</a>
-				<a href="/list/github/?action=disconnect&all=<?= ($github_user["APP_SCOPE"] ?? "") === "user" ? "yes" : "no" ?>&token=<?= $_SESSION["token"] ?>" class="button button-secondary" onclick="return confirm('<?= tohtml("¿Deseas desconectar tu cuenta de GitHub de HestiaCP?") ?>');">
+				<a href="/list/github/?action=disconnect&all=<?= ($github_user["APP_SCOPE"] ?? "") === "user" ? "yes" : "no" ?>&token=<?= $_SESSION["token"] ?>" class="button button-secondary" onclick="return confirm('<?= tohtml("¿Deseas desconectar tu cuenta de GitHub de PirulugCP?") ?>');">
 					<i class="bi bi-plug icon-red"></i><?= tohtml("Desconectar GitHub") ?>
 				</a>
 			<?php elseif (!empty($github_connect_url)): ?>
@@ -65,7 +65,7 @@
 						</a>
 					</div>
 				<?php else: ?>
-					<p class="u-mb15"><?= tohtml("Crea una GitHub App en un clic (como Dokploy y Vercel). GitHub configurará automáticamente los permisos de solo lectura, el webhook global y devolverá las credenciales a HestiaCP.") ?></p>
+					<p class="u-mb15"><?= tohtml("Crea una GitHub App en un paso. GitHub configurará automáticamente los permisos de solo lectura, el webhook global y devolverá las credenciales a PirulugCP.") ?></p>
 					<form method="post" action="https://github.com/settings/apps/new?state=<?= urlencode($manifest_state) ?>">
 						<input type="hidden" name="manifest" value="<?= tohtml($github_manifest_json) ?>">
 						<button type="submit" class="button">

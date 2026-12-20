@@ -37,7 +37,7 @@ if (!empty($_POST["ok"])) { ?>
 					<div class="u-mb20">
 						<label for="secret_key" class="form-label">
 							<?= tohtml( "Clave secreta") ?><br>
-							<span class="inline-alert inline-alert-warning u-mb20"><?= tohtml( "¡Advertencia! ¡Última oportunidad de guardar la clave secreta!") ?></span>
+							<span class="inline-alert inline-alert-warning u-mb20"><?= tohtml("Advertencia: esta es la última oportunidad para guardar la clave secreta.") ?></span>
 						</label>
 						<input type="text" class="form-control" id="secret_key" maxlength="255" readonly value="<?= tohtml(trim($key_data["SECRET_ACCESS_KEY"], "'")) ?>">
 					</div>

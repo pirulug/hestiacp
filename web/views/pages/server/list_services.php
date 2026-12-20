@@ -151,7 +151,7 @@
 				<div class="units-table-cell units-table-heading-cell u-text-bold">
 					<span class="u-hide-desktop"><?= tohtml( "Servicio") ?>:</span>
 					<i class="bi <?= tohtml($state_icon) ?> u-mr5"></i>
-					<a href="/edit/server/<? echo $edit_url ?>/" title="<?= tohtml( "Editar") ?>: <?= tohtml($key) ?>">
+					<a href="/edit/server/<?= tohtml($edit_url) ?>/" title="<?= tohtml( "Editar") ?>: <?= tohtml($key) ?>">
 						<?= tohtml($key) ?>
 					</a>
 				</div>
@@ -160,7 +160,7 @@
 						<li class="units-table-row-action shortcut-enter" data-key-action="href">
 							<a
 								class="units-table-row-action-link"
-								href="/edit/server/<? echo $edit_url ?>/"
+								href="/edit/server/<?= tohtml($edit_url) ?>/"
 								title="<?= tohtml( "Editar") ?>"
 							>
 								<i class="bi bi-pencil icon-orange"></i>

@@ -8,10 +8,10 @@
 ) {
 ?>
 	<p x-data="{ open: true }" x-cloak x-show="open" class="updates-banner">
-		<span class="u-text-bold">New updates are available!</span> To upgrade your server now, run
-		<code>apt update && apt upgrade</code> from a shell session.
+		<span class="u-text-bold">Hay actualizaciones disponibles.</span> Puedes actualizar PirulugCP desde
+		<a href="/list/updates/">Actualizaciones</a> o desde la terminal del servidor.
 		(<button type="button" class="u-text-bold" x-on:click="open = false">
-			hide
+			Ocultar
 		</button>)
 	</p>
 <?php } ?>

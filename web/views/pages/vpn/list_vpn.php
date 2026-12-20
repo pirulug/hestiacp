@@ -361,7 +361,7 @@ function copyVpnQrConfig() {
 	navigator.clipboard.writeText(_vpnQrCurrentConfig).then(function () {
 		var btn = document.getElementById("vpn_qr_copy_btn");
 		var orig = btn.innerHTML;
-		btn.textContent = "<?= tohtml("Copied!") ?>";
+		btn.textContent = "<?= tohtml("Copiado") ?>";
 		setTimeout(function () {
 			btn.innerHTML = orig;
 		}, 1800);

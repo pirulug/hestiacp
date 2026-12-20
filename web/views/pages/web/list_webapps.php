@@ -101,7 +101,7 @@ $back_query = http_build_query(["domain" => $v_domain] + $user_query_param);
 								<i class="bi bi-download u-mr5"></i><?= tohtml("Configuración") ?>
 							</a>
 						<?php else: ?>
-							<button type="button" class="button button-secondary" disabled title="<?= tohtml("Required PHP version is not installed") ?>">
+							<button type="button" class="button button-secondary" disabled title="<?= tohtml("La versión de PHP requerida no está instalada") ?>">
 								<i class="bi bi-exclamation-triangle icon-yellow u-mr5"></i><?= tohtml("PHP incompatible") ?>
 							</button>
 						<?php endif; ?>

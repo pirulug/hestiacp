@@ -22,10 +22,10 @@
 			<a
 				class="button button-secondary data-controls js-confirm-action"
 				href="/update/git/?<?= tohtml(http_build_query(["token" => $_SESSION["token"], "fork" => "pirulug", "branch" => "main"])) ?>"
-				data-confirm-title="<?= tohtml( "Update from GitHub") ?>"
-				data-confirm-message="<?= tohtml( "Are you sure you want to download and install updates from GitHub (pirulug/hestiacp - main)?") ?>"
+				data-confirm-title="<?= tohtml("Actualizar desde GitHub") ?>"
+				data-confirm-message="<?= tohtml("¿Seguro que deseas descargar e instalar actualizaciones desde GitHub (pirulug/hestiacp - main)?") ?>"
 			>
-				<i class="bi bi-github"></i><?= tohtml( "Update from GitHub") ?>
+				<i class="bi bi-github"></i><?= tohtml("Actualizar desde GitHub") ?>
 			</a>
 		</div>
 	</div>
@@ -40,10 +40,10 @@
 
 	<div class="units-table js-units-container">
 		<div class="units-table-header">
-			<div class="units-table-cell"><?= tohtml( "Nombre del Plan") ?></div>
-			<div class="units-table-cell"><?= tohtml( "Descripción") ?></div>
-			<div class="units-table-cell u-text-center"><?= tohtml( "Versión") ?></div>
-			<div class="units-table-cell u-text-center"><?= tohtml( "Estado") ?></div>
+			<div class="units-table-cell"><?= tohtml("Paquete") ?></div>
+			<div class="units-table-cell"><?= tohtml("Descripción") ?></div>
+			<div class="units-table-cell u-text-center"><?= tohtml("Versión") ?></div>
+			<div class="units-table-cell u-text-center"><?= tohtml("Estado") ?></div>
 		</div>
 
 		<!-- Begin update list item loop -->
@@ -61,7 +61,7 @@
 			?>
 			<div class="units-table-row <?php if ($status == 'suspended') echo 'disabled'; ?> js-unit">
 				<div class="units-table-cell units-table-heading-cell u-text-bold">
-					<span class="u-hide-desktop"><?= tohtml( "Nombre de Planes") ?>:</span>
+					<span class="u-hide-desktop"><?= tohtml("Paquete") ?>:</span>
 					<?= tohtml($key) ?>
 				</div>
 				<div class="units-table-cell">
