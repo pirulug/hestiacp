@@ -32,10 +32,10 @@
 				</p>
 			</div>
 			<?php show_alert_message($_SESSION); ?>
-			<div class="u-mb20">
-				<label for="v_cmd" class="form-label"><?= tohtml( "Comando") ?></label>
-				<input type="text" class="form-control" name="v_cmd" id="v_cmd" value="<?= tohtml($v_cmd) ?>">
-			</div>
+			<?php
+			$cron_cmd_value = $v_cmd;
+			include __DIR__ . "/_command_helper.php";
+			?>
 			<div class="sidebar-left-grid">
 				<div class="sidebar-left-grid-sidebar">
 					<div class="u-mb10">

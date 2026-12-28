@@ -5,6 +5,7 @@ import handleBackToTop from './backToTop';
 import handleClipboardCopy from './clipboardCopy';
 import handleConfirmAction from './confirmAction';
 import handleCopyCreds from './copyCreds';
+import handleCronCommandHelper from './cronCommandHelper';
 import handleCronGenerator from './cronGenerator';
 import handleDatabaseHints from './databaseHints';
 import handleDiscardAllMail from './discardAllMail';
@@ -39,6 +40,7 @@ function initListeners() {
 	handleConfirmAction();
 	handleCopyCreds();
 	handleClipboardCopy();
+	handleCronCommandHelper();
 	handleCronGenerator();
 	handleDiscardAllMail();
 	handleDnsRecordHint();

@@ -2,10 +2,12 @@
 declare(strict_types=1);
 
 use Hestia\Controllers\ActionController;
+use Hestia\Controllers\CronController;
 use Hestia\Controllers\GitHubController;
 use Hestia\Http\Router;
 
 return static function (Router $router): void {
+	$router->get("/api/cron/files", [CronController::class, "files"]);
 	$router->get("/api/github/repos", [GitHubController::class, "repos"]);
 	$router->get("/api/github/repos.php", [GitHubController::class, "repos"]);
 	$router->get("/api/github/branches", [GitHubController::class, "branches"]);
