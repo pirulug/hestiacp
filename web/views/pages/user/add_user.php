@@ -117,6 +117,10 @@
 					?>
 				</select>
 			</div>
+			<?php
+			$sub_edit_mode = false;
+			include __DIR__ . "/_subscription_fields.php";
+			?>
 			<div class="u-mb10">
 				<label for="v_notify" class="form-label">
 					<?= tohtml( "Credenciales de correo electrónico a:") ?>

@@ -76,6 +76,11 @@ fi
 
 # Fail before anything is changed if the data can't be moved
 if grep -q "DOMAIN='$domain'" "$HESTIA/data/users/$owner/web.conf" 2> /dev/null; then
+	target_web_limit=$(get_user_value "$user" '$WEB_DOMAINS')
+	target_web_used=$(get_user_value "$user" '$U_WEB_DOMAINS')
+	if [ -n "$target_web_limit" ] && [ "$target_web_limit" != "unlimited" ] && [ "${target_web_used:-0}" -ge "$target_web_limit" ] 2> /dev/null; then
+		check_result "$E_LIMIT" "User $user has reached the web domains limit ($target_web_limit)"
+	fi
 	check_domain_data "web" "$domain" || exit $?
 fi
 if grep -q "DOMAIN='$domain'" "$HESTIA/data/users/$owner/mail.conf" 2> /dev/null; then
@@ -172,6 +177,38 @@ if [ -n "$web_data" ]; then
 		rm $ssl_ca > /dev/null 2>&1
 		rm $ssl_pem > /dev/null 2>&1
 		rm -f $HOMEDIR/$owner/conf/web/ssl.$domain.*
+	fi
+
+	# Move Git integration config and deploy keys if configured
+	owner_git_conf="$HESTIA/data/users/$owner/git.conf"
+	user_git_conf="$HESTIA/data/users/$user/git.conf"
+	if [ -f "$owner_git_conf" ] && grep -q "DOMAIN='$domain'" "$owner_git_conf" 2> /dev/null; then
+		echo "[*] Moving Git configuration..."
+		git_data=$(grep "DOMAIN='$domain'" "$owner_git_conf")
+		sed -i "/DOMAIN='$domain'/d" "$owner_git_conf"
+		if [ ! -f "$user_git_conf" ]; then
+			touch "$user_git_conf"
+			chmod 660 "$user_git_conf"
+		fi
+		echo "$git_data" >> "$user_git_conf"
+
+		clean_domain=$(echo "$domain" | tr '.' '_')
+		owner_ssh_key="$HOMEDIR/$owner/.ssh/id_git_${clean_domain}"
+		if [ -f "$owner_ssh_key" ] || [ -f "${owner_ssh_key}.pub" ]; then
+			mkdir -p "$HOMEDIR/$user/.ssh"
+			chmod 700 "$HOMEDIR/$user/.ssh"
+			chown "$user:$user" "$HOMEDIR/$user/.ssh"
+			if [ -f "$owner_ssh_key" ]; then
+				mv -f "$owner_ssh_key" "$HOMEDIR/$user/.ssh/id_git_${clean_domain}"
+				chown "$user:$user" "$HOMEDIR/$user/.ssh/id_git_${clean_domain}"
+				chmod 600 "$HOMEDIR/$user/.ssh/id_git_${clean_domain}"
+			fi
+			if [ -f "${owner_ssh_key}.pub" ]; then
+				mv -f "${owner_ssh_key}.pub" "$HOMEDIR/$user/.ssh/id_git_${clean_domain}.pub"
+				chown "$user:$user" "$HOMEDIR/$user/.ssh/id_git_${clean_domain}.pub"
+				chmod 644 "$HOMEDIR/$user/.ssh/id_git_${clean_domain}.pub"
+			fi
+		fi
 	fi
 
 	# Rebuild config

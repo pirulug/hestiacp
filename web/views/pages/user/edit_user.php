@@ -200,6 +200,10 @@
 						?>
 					</select>
 				</div>
+				<?php
+				$sub_edit_mode = true;
+				include __DIR__ . "/_subscription_fields.php";
+				?>
 				<div class="u-mb20">
 					<button x-on:click="showAdvanced = !showAdvanced" type="button" class="button button-secondary">
 						<?= tohtml( "Opciones Avanzadas") ?>
@@ -254,6 +258,11 @@
 						</button>
 					<?php } ?>
 				</div>
+			<?php } else { ?>
+				<?php
+				$sub_edit_mode = true;
+				include __DIR__ . "/_subscription_fields.php";
+				?>
 			<?php } ?>
 		</div>
 

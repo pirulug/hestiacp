@@ -306,6 +306,20 @@
 				<span class="u-hide-desktop"><?= tohtml( "Git / GitHub") ?></span>
 			</a>
 			</li>
+			<?php if (($_SESSION["userContext"] ?? "") === "admin" && count($available_users ?? []) > 1) { ?>
+			<li class="units-table-row-action">
+				<button
+					type="button"
+					class="units-table-row-action-link u-unstyled-button js-open-owner-modal"
+					data-domain="<?= tohtml($key) ?>"
+					data-owner="<?= tohtml($user_plain) ?>"
+					title="<?= tohtml("Cambiar propietario") ?>"
+				>
+					<i class="bi bi-person-gear icon-teal"></i>
+					<span class="u-hide-desktop"><?= tohtml("Cambiar propietario") ?></span>
+				</button>
+			</li>
+			<?php } ?>
 			<?php } ?>
 		<li class="units-table-row-action shortcut-l" data-key-action="href">
 			<a
@@ -385,3 +399,4 @@
 </div>
 
 </div>
+<?php include __DIR__ . "/_change_owner_modal.php"; ?>

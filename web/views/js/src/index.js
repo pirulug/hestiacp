@@ -28,6 +28,8 @@ import handleSyncEmailValues from './syncEmailValues';
 import handleTabPanels from './tabPanels';
 import handleToggleAdvanced from './toggleAdvanced';
 import handleUnlimitedInput from './unlimitedInput';
+import handleUserSubscription from './userSubscription';
+import handleWebDomainOwner from './webDomainOwner';
 import initWebTerminal from './webTerminal';
 
 initListeners();
@@ -56,6 +58,8 @@ function initListeners() {
 	handleSyncEmailValues();
 	handleTabPanels();
 	handleToggleAdvanced();
+	handleUserSubscription();
+	handleWebDomainOwner();
 	initRrdCharts();
 	initWebTerminal();
 }

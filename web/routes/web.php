@@ -24,7 +24,9 @@ return static function (Router $router): void {
 
 	// Core panel list views
 	$router->get("/list/user", [UserController::class, "index"]);
+	$router->post("/renew/user/subscription", [UserController::class, "renewSubscription"], [AdminOnlyMiddleware::class]);
 	$router->get("/list/web", [WebController::class, "index"]);
+	$router->post("/change/web/owner", [WebController::class, "changeOwner"], [AdminOnlyMiddleware::class]);
 	$router->get("/list/db", [DatabaseController::class, "index"]);
 	$router->get("/list/dns", [DnsController::class, "index"]);
 	$router->get("/list/mail", [MailController::class, "index"]);

@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v2026-12-7] - PirulugCP Release
+
+- Add web domain ownership transfer UI for administrators (`POST /change/web/owner`, `WebController::changeOwner`, `_change_owner_modal.php`, `webDomainOwner.js`) from both `/list/web/` and `/edit/web/`, and enhance `bin/v-change-domain-owner` to validate target `WEB_DOMAINS` quota and migrate Git integration config (`git.conf`) and deploy SSH keys
+- Add user subscription duration and expiration management (`bin/v-change-user-subscription`, `bin/v-check-user-subscriptions`, daily cron in Debian/Ubuntu installers, `POST /renew/user/subscription`, `UserController::renewSubscription`) with presets (`1m`, `3m`, `6m`, `12m`, `custom`, `unlimited`), grace days, automatic suspension for non-admin accounts, status badges, sorting by expiration, and quick-renewal modal (`_subscription_fields.php`, `userSubscription.js`)
+- Add interactive Cron Job command builder and secure user file picker modal (`GET /api/cron/files`, `CronController::files`, `_command_helper.php`, `cronCommandHelper.js`) supporting installed PHP CLI versions, Bash, Node.js, Python 3, `curl`, `wget`, WordPress Cron, Laravel Scheduler, and automatic interpreter detection
+- Refine dark and default CSS themes (`default.css`, `dark.css`), login views, layout structure, and maintenance documentation (`README.md`)
+
 ## [v2026-12-6] - PirulugCP Release
 
 - Fix `/edit/server/php/` error on multi-PHP servers by selecting a single active `php.ini` in `bin/v-list-sys-php-config` and guarding multi-path values in `ServerController::editService()`

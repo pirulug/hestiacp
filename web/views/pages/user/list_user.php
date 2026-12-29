@@ -48,6 +48,13 @@
 							<i class="bi bi-sort-alpha-up"></i>
 						</span>
 					</li>
+					<li data-entity="sort-expire" data-sort-as-int="1">
+						<span class="name"><?= tohtml("Vencimiento") ?> <i class="bi bi-sort-alpha-down"></i>
+						</span>
+						<span class="up">
+							<i class="bi bi-sort-alpha-up"></i>
+						</span>
+					</li>
 					<li data-entity="sort-name">
 						<span class="name <?php if ($_SESSION['userSortOrder'] === 'name') { echo 'active'; } ?>"><?= tohtml( "Nombre") ?>
 							<i class="bi bi-sort-alpha-down"></i>
@@ -154,11 +161,42 @@
 				$spnd_icon_class   = 'icon-yellow';
 				$spnd_confirmation = '¿Estás seguro de suspender al usuario %s?';
 			}
+			$sub_expire = trim((string) ($data[$key]["SUBSCRIPTION_EXPIRE"] ?? ""));
+			$sub_plan = (string) ($data[$key]["SUBSCRIPTION_PLAN"] ?? "unlimited");
+			$sub_auto = (string) ($data[$key]["SUBSCRIPTION_AUTO_SUSPEND"] ?? "yes");
+			$sub_grace = (string) ($data[$key]["SUBSCRIPTION_GRACE_DAYS"] ?? "0");
+			$sub_is_admin_row = (($data[$key]["ROLE"] ?? "") === "admin") || ($key === ($_SESSION["ROOT_USER"] ?? ""));
+			$sub_sort_ts = 2147483647;
+			$sub_badge_class = "";
+			$sub_badge_label = "";
+			if (!$sub_is_admin_row && $sub_expire !== "" && $sub_expire !== "unlimited") {
+				$exp_dt = DateTimeImmutable::createFromFormat("!Y-m-d", $sub_expire);
+				if ($exp_dt instanceof DateTimeImmutable) {
+					$today_dt = new DateTimeImmutable("today");
+					$diff_days = (int) $today_dt->diff($exp_dt)->format("%r%a");
+					$grace_int = ctype_digit($sub_grace) ? (int) $sub_grace : 0;
+					$sub_sort_ts = $exp_dt->getTimestamp();
+					if ($diff_days > 7) {
+						$sub_badge_class = "is-active";
+						$sub_badge_label = $sub_expire . " (" . $diff_days . "d)";
+					} elseif ($diff_days >= 0) {
+						$sub_badge_class = "is-warning";
+						$sub_badge_label = $diff_days === 0 ? "Vence hoy" : $sub_expire . " (" . $diff_days . "d)";
+					} elseif ($diff_days >= -$grace_int && $grace_int > 0) {
+						$sub_badge_class = "is-warning";
+						$sub_badge_label = "Gracia (" . ($grace_int + $diff_days) . "d)";
+					} else {
+						$sub_badge_class = "is-expired";
+						$sub_badge_label = "Vencida (" . $sub_expire . ")";
+					}
+				}
+			}
 			?>
 			<div class="units-table-row <?php if ($status == 'suspended') echo 'disabled'; ?> js-unit <?php if (($_SESSION['POLICY_SYSTEM_HIDE_ADMIN'] === 'yes') && ($_SESSION['user'] !== $_SESSION['ROOT_USER']) && ($key === $_SESSION['ROOT_USER'])) { echo 'u-hidden'; } ?>"
 			data-sort-date="<?= tohtml(strtotime($data[$key]['DATE'].' '.$data[$key]['TIME'])) ?>"
 			data-sort-name="<?= tohtml(strtolower($key)) ?>"
 			data-sort-package="<?= tohtml(strtolower($data[$key]['PACKAGE'])) ?>"
+			data-sort-expire="<?= tohtml((string) $sub_sort_ts) ?>"
 			data-sort-bandwidth="<?= tohtml($data[$key]["U_BANDWIDTH"]) ?>"
 			data-sort-disk="<?= tohtml($data[$key]["U_DISK"]) ?>">
 			<div class="units-table-cell">
@@ -234,6 +272,24 @@
 				<?php } ?>
 			<?php } ?>
 		<?php if (!($key == $_SESSION['ROOT_USER'] || $key == $user_plain)) { ?>
+			<?php if (!$sub_is_admin_row) { ?>
+				<li class="units-table-row-action">
+					<button
+						type="button"
+						class="units-table-row-action-link u-unstyled-button js-open-subscription-modal"
+						data-user="<?= tohtml($key) ?>"
+						data-expire="<?= tohtml($sub_expire) ?>"
+						data-plan="<?= tohtml($sub_plan) ?>"
+						data-auto="<?= tohtml($sub_auto) ?>"
+						data-grace="<?= tohtml($sub_grace) ?>"
+						data-suspended="<?= tohtml($data[$key]['SUSPENDED']) ?>"
+						title="<?= tohtml("Gestionar / Renovar suscripcion") ?>"
+					>
+						<i class="bi bi-calendar-check icon-teal"></i>
+						<span class="u-hide-desktop"><?= tohtml("Suscripcion") ?></span>
+					</button>
+				</li>
+			<?php } ?>
 			<li class="units-table-row-action shortcut-s" data-key-action="js">
 				<a
 				class="units-table-row-action-link data-controls js-confirm-action"
@@ -270,6 +326,13 @@
 				<?= tohtml($data[$key]["PACKAGE"]) ?>
 			</a>
 			<?php } ?>
+		<?php if ($sub_badge_label !== "") { ?>
+			<div class="sub-list-badge-wrap">
+				<span class="sub-badge sub-badge-sm <?= tohtml($sub_badge_class) ?>" title="<?= tohtml("Vencimiento de suscripcion") ?>: <?= tohtml($sub_expire) ?>">
+					<?= tohtml($sub_badge_label) ?>
+				</span>
+			</div>
+		<?php } ?>
 	</div>
 	<div class="units-table-cell u-text-center-desktop">
 		<span class="u-hide-desktop u-text-bold"><?= tohtml( "IPs") ?>:</span>
@@ -346,3 +409,73 @@
 </div>
 
 </div>
+
+<dialog class="panel-modal js-subscription-modal" aria-labelledby="subscription-modal-title">
+	<form method="post" action="/renew/user/subscription/" class="js-subscription-modal-form">
+		<input type="hidden" name="token" value="<?= tohtml($_SESSION["token"]) ?>">
+		<input type="hidden" name="v_user" value="" class="js-sub-modal-user-input">
+		<input type="hidden" name="v_subscription_action" value="custom" class="js-sub-modal-action-input">
+
+		<div class="panel-modal-header">
+			<h2 id="subscription-modal-title" class="panel-modal-title">
+				<i class="bi bi-calendar-check icon-teal"></i><?= tohtml("Gestionar suscripcion") ?>
+			</h2>
+			<button type="button" class="panel-modal-close js-sub-modal-close" title="<?= tohtml("Cerrar") ?>" aria-label="<?= tohtml("Cerrar") ?>">
+				<i class="bi bi-x-lg"></i>
+			</button>
+		</div>
+
+		<div class="panel-modal-body">
+			<div class="panel-modal-summary">
+				<div>
+					<span class="panel-modal-label"><?= tohtml("Usuario") ?>:</span>
+					<strong class="js-sub-modal-user-label"></strong>
+				</div>
+				<div>
+					<span class="panel-modal-label"><?= tohtml("Vencimiento actual") ?>:</span>
+					<strong class="js-sub-modal-current-expire"></strong>
+				</div>
+			</div>
+
+			<div class="u-mb15">
+				<span class="form-label"><?= tohtml("Renovacion rapida") ?></span>
+				<div class="sub-quick-actions u-mt5">
+					<button type="button" class="sub-quick-btn js-sub-modal-preset" data-action="+1m">+1 mes</button>
+					<button type="button" class="sub-quick-btn js-sub-modal-preset" data-action="+3m">+3 meses</button>
+					<button type="button" class="sub-quick-btn js-sub-modal-preset" data-action="+6m">+6 meses</button>
+					<button type="button" class="sub-quick-btn js-sub-modal-preset" data-action="+12m">+1 ano</button>
+					<button type="button" class="sub-quick-btn js-sub-modal-preset" data-action="unlimited"><?= tohtml("Ilimitado") ?></button>
+				</div>
+			</div>
+
+			<div class="u-mb15 js-sub-modal-date-wrap">
+				<label for="sub_modal_expire" class="form-label"><?= tohtml("O elegir fecha exacta de vencimiento") ?></label>
+				<input type="date" id="sub_modal_expire" name="v_subscription_expire" class="form-control js-sub-modal-expire-input">
+			</div>
+
+			<div class="form-check u-mb10">
+				<input class="form-check-input js-sub-modal-auto" type="checkbox" name="v_subscription_auto_suspend" id="sub_modal_auto" value="yes" checked>
+				<label for="sub_modal_auto"><?= tohtml("Suspender automaticamente al vencer") ?></label>
+			</div>
+
+			<div class="sub-grace-row u-mb10">
+				<label for="sub_modal_grace" class="form-label"><?= tohtml("Dias de gracia") ?></label>
+				<input type="number" id="sub_modal_grace" name="v_subscription_grace_days" class="form-control sub-grace-input js-sub-modal-grace" min="0" max="90" value="0">
+			</div>
+
+			<div class="form-check js-sub-modal-unsuspend-wrap" hidden>
+				<input class="form-check-input js-sub-modal-unsuspend" type="checkbox" name="v_subscription_unsuspend" id="sub_modal_unsuspend" value="yes" checked>
+				<label for="sub_modal_unsuspend"><?= tohtml("Quitar suspension al guardar") ?></label>
+			</div>
+		</div>
+
+		<div class="panel-modal-footer">
+			<button type="button" class="button button-secondary js-sub-modal-close">
+				<?= tohtml("Cancelar") ?>
+			</button>
+			<button type="submit" class="button">
+				<i class="bi bi-floppy icon-purple"></i><?= tohtml("Guardar suscripcion") ?>
+			</button>
+		</div>
+	</form>
+</dialog>

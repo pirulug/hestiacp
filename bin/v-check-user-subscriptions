@@ -1,0 +1,118 @@
+#!/bin/bash
+# info: check user subscriptions and suspend expired accounts
+# options: NONE
+#
+# example: v-check-user-subscriptions
+#
+# Checks all non-admin user accounts for expiring or expired subscriptions.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+set_user_conf_value() {
+	local target_user="$1"
+	local k="$2"
+	local v="$3"
+	local conf="$HESTIA/data/users/$target_user/user.conf"
+	if grep -q "^${k}=" "$conf" 2> /dev/null; then
+		update_user_value "$target_user" "$k" "$v"
+	else
+		echo "${k}='${v}'" >> "$conf"
+	fi
+}
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+today=$(date "+%Y-%m-%d")
+today_ts=$(date -d "$today" "+%s")
+
+for user_dir in "$HESTIA"/data/users/*; do
+	[ -d "$user_dir" ] || continue
+	user=$(basename "$user_dir")
+	conf="$user_dir/user.conf"
+	[ -f "$conf" ] || continue
+
+	# Reset variables for each iteration
+	ROLE=""
+	SUSPENDED=""
+	SUBSCRIPTION_EXPIRE=""
+	SUBSCRIPTION_AUTO_SUSPEND=""
+	SUBSCRIPTION_GRACE_DAYS=""
+	SUBSCRIPTION_NOTIFY_DAYS=""
+	SUBSCRIPTION_NOTIFIED=""
+
+	# shellcheck disable=SC1090
+	source "$conf"
+
+	# Never auto-suspend administrators or root panel user
+	if [ "$ROLE" = "admin" ] || [ "$user" = "$ROOT_USER" ]; then
+		continue
+	fi
+
+	# Skip unlimited or unset subscriptions
+	if [ -z "$SUBSCRIPTION_EXPIRE" ] || [ "$SUBSCRIPTION_EXPIRE" = "unlimited" ]; then
+		continue
+	fi
+
+	if ! expire_ts=$(date -d "$SUBSCRIPTION_EXPIRE" "+%s" 2> /dev/null); then
+		continue
+	fi
+
+	grace_days="${SUBSCRIPTION_GRACE_DAYS:-0}"
+	if ! echo "$grace_days" | grep -Eq '^[0-9]+$'; then
+		grace_days=0
+	fi
+
+	notify_days="${SUBSCRIPTION_NOTIFY_DAYS:-7}"
+	if ! echo "$notify_days" | grep -Eq '^[0-9]+$'; then
+		notify_days=7
+	fi
+
+	days_left=$(( (expire_ts - today_ts) / 86400 ))
+	cutoff_ts=$(( expire_ts + (grace_days * 86400) ))
+
+	# Upcoming expiration notification
+	if [ "$days_left" -ge 0 ] && [ "$days_left" -le "$notify_days" ] && [ "$SUSPENDED" != "yes" ]; then
+		if [ "$SUBSCRIPTION_NOTIFIED" != "$today" ]; then
+			if [ "$days_left" -eq 0 ]; then
+				notice_msg="Tu suscripcion vence hoy ($SUBSCRIPTION_EXPIRE). Contacta al administrador para renovar."
+			else
+				notice_msg="Tu suscripcion vence en $days_left dia(s) ($SUBSCRIPTION_EXPIRE). Contacta al administrador para renovar."
+			fi
+			"$BIN/v-add-user-notification" "$user" "Aviso de vencimiento de suscripcion" "$notice_msg" > /dev/null 2>&1
+			set_user_conf_value "$user" "SUBSCRIPTION_NOTIFIED" "$today"
+		fi
+		continue
+	fi
+
+	# Grace period notification
+	if [ "$today_ts" -gt "$expire_ts" ] && [ "$today_ts" -le "$cutoff_ts" ] && [ "$SUSPENDED" != "yes" ]; then
+		if [ "$SUBSCRIPTION_NOTIFIED" != "$today" ]; then
+			grace_end=$(date -d "@$cutoff_ts" "+%Y-%m-%d")
+			notice_msg="Tu suscripcion vencio el $SUBSCRIPTION_EXPIRE. Periodo de gracia activo hasta $grace_end."
+			"$BIN/v-add-user-notification" "$user" "Suscripcion vencida (periodo de gracia)" "$notice_msg" > /dev/null 2>&1
+			set_user_conf_value "$user" "SUBSCRIPTION_NOTIFIED" "$today"
+		fi
+		continue
+	fi
+
+	# Suspend expired account past grace period
+	if [ "$today_ts" -gt "$cutoff_ts" ] && [ "${SUBSCRIPTION_AUTO_SUSPEND:-yes}" = "yes" ] && [ "$SUSPENDED" != "yes" ]; then
+		"$BIN/v-suspend-user" "$user" > /dev/null 2>&1
+		"$BIN/v-add-user-notification" "$user" "Cuenta suspendida por vencimiento" "Tu suscripcion vencio el $SUBSCRIPTION_EXPIRE y la cuenta ha sido suspendida." > /dev/null 2>&1
+		"$BIN/v-log-action" "system" "Warning" "Users" "User $user suspended automatically due to expired subscription ($SUBSCRIPTION_EXPIRE)." > /dev/null 2>&1
+	fi
+done
+
+exit 0

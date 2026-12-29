@@ -117,6 +117,35 @@ if (!empty($_POST["ok"]) && $read_only !== true) {
 		unset($output);
 	}
 
+	// Set Subscription (non-admin accounts)
+	if (empty($_SESSION["error_msg"]) && ($_POST["v_role"] ?? "user") !== "admin") {
+		$sub_plan = trim((string) ($_POST["v_subscription_plan"] ?? "unlimited"));
+		$sub_expire = trim((string) ($_POST["v_subscription_expire"] ?? ""));
+		$sub_auto = !empty($_POST["v_subscription_auto_suspend"]) ? "yes" : "no";
+		$sub_grace_raw = (string) ($_POST["v_subscription_grace_days"] ?? "0");
+		$sub_grace = ctype_digit($sub_grace_raw) ? min(90, max(0, (int) $sub_grace_raw)) : 0;
+
+		if ($sub_plan !== "unlimited" && $sub_expire !== "") {
+			exec(
+				HESTIA_CMD .
+					"v-change-user-subscription " .
+					$v_username .
+					" " .
+					quoteshellarg($sub_expire) .
+					" " .
+					quoteshellarg($sub_plan) .
+					" " .
+					quoteshellarg($sub_auto) .
+					" " .
+					quoteshellarg((string) $sub_grace),
+				$output,
+				$return_var,
+			);
+			check_return_code($return_var, $output);
+			unset($output);
+		}
+	}
+
 	// Set login restriction
 	if (empty($_SESSION["error_msg"])) {
 		if (!empty($_POST["v_login_disabled"])) {
@@ -278,6 +307,18 @@ if (empty($v_role)) {
 }
 if (empty($v_notify)) {
 	$v_notify = "";
+}
+if (empty($v_subscription_plan)) {
+	$v_subscription_plan = "unlimited";
+}
+if (empty($v_subscription_expire)) {
+	$v_subscription_expire = "";
+}
+if (empty($v_subscription_auto_suspend)) {
+	$v_subscription_auto_suspend = "yes";
+}
+if (!isset($v_subscription_grace_days)) {
+	$v_subscription_grace_days = "0";
 }
 // Render page
 render_page($user, $TAB, "add_user");

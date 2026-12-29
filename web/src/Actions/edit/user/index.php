@@ -59,6 +59,11 @@ $v_role = $data[$v_username]["ROLE"];
 $v_login_disabled = $data[$v_username]["LOGIN_DISABLED"];
 $v_login_use_iplist = $data[$v_username]["LOGIN_USE_IPLIST"];
 $v_login_allowed_ips = $data[$v_username]["LOGIN_ALLOW_IPS"];
+$v_subscription_plan = $data[$v_username]["SUBSCRIPTION_PLAN"] ?? "unlimited";
+$v_subscription_start = $data[$v_username]["SUBSCRIPTION_START"] ?? "";
+$v_subscription_expire = $data[$v_username]["SUBSCRIPTION_EXPIRE"] ?? "";
+$v_subscription_auto_suspend = $data[$v_username]["SUBSCRIPTION_AUTO_SUSPEND"] ?? "yes";
+$v_subscription_grace_days = $data[$v_username]["SUBSCRIPTION_GRACE_DAYS"] ?? "0";
 $v_ns = $data[$v_username]["NS"];
 $nameservers = explode(",", $v_ns);
 if (empty($nameservers[0])) {
@@ -563,6 +568,68 @@ if (!empty($_POST["save"]) && $read_only !== true) {
 				$v_ns6 = str_replace("'", "", $v_ns6);
 				$v_ns7 = str_replace("'", "", $v_ns7);
 				$v_ns8 = str_replace("'", "", $v_ns8);
+			}
+		}
+	}
+
+	// Update subscription settings (admin only, non-admin target accounts)
+	if (
+		empty($_SESSION["error_msg"]) &&
+		$_SESSION["userContext"] === "admin" &&
+		$v_role !== "admin" &&
+		$v_username !== ($_SESSION["ROOT_USER"] ?? "") &&
+		isset($_POST["v_subscription_plan"])
+	) {
+		$new_sub_plan = trim((string) $_POST["v_subscription_plan"]);
+		$new_sub_expire = trim((string) ($_POST["v_subscription_expire"] ?? ""));
+		$new_sub_auto = !empty($_POST["v_subscription_auto_suspend"]) ? "yes" : "no";
+		$new_sub_grace_raw = (string) ($_POST["v_subscription_grace_days"] ?? "0");
+		$new_sub_grace = ctype_digit($new_sub_grace_raw) ? (string) min(90, max(0, (int) $new_sub_grace_raw)) : "0";
+		$new_sub_unsuspend = !empty($_POST["v_subscription_unsuspend"]) ? "yes" : "no";
+
+		if ($new_sub_plan === "unlimited" || $new_sub_expire === "") {
+			$new_sub_plan = "unlimited";
+			$new_sub_expire_arg = "unlimited";
+			$new_sub_expire_val = "";
+		} else {
+			$new_sub_expire_arg = $new_sub_expire;
+			$new_sub_expire_val = $new_sub_expire;
+		}
+
+		if (
+			$new_sub_plan !== $v_subscription_plan ||
+			$new_sub_expire_val !== $v_subscription_expire ||
+			$new_sub_auto !== $v_subscription_auto_suspend ||
+			$new_sub_grace !== (string) $v_subscription_grace_days ||
+			$new_sub_unsuspend === "yes"
+		) {
+			exec(
+				HESTIA_CMD .
+					"v-change-user-subscription " .
+					quoteshellarg($v_username) .
+					" " .
+					quoteshellarg($new_sub_expire_arg) .
+					" " .
+					quoteshellarg($new_sub_plan) .
+					" " .
+					quoteshellarg($new_sub_auto) .
+					" " .
+					quoteshellarg($new_sub_grace) .
+					" " .
+					quoteshellarg($v_subscription_start) .
+					" " .
+					quoteshellarg($new_sub_unsuspend),
+				$output,
+				$return_var,
+			);
+			check_return_code($return_var, $output);
+			unset($output);
+
+			if (empty($_SESSION["error_msg"])) {
+				$v_subscription_plan = $new_sub_plan;
+				$v_subscription_expire = $new_sub_expire_val;
+				$v_subscription_auto_suspend = $new_sub_auto;
+				$v_subscription_grace_days = $new_sub_grace;
 			}
 		}
 	}

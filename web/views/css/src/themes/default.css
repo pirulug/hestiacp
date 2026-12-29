@@ -4000,3 +4000,226 @@ html[data-theme="light"] .theme-toggle-btn .theme-icon-moon {
 	font-size: 12px;
 	color: var(--color-text);
 }
+
+/* Shared panel modal (domain owner transfer & user subscription renewal)
+   ========================================================================== */
+
+.panel-modal {
+	width: min(520px, calc(100vw - 32px));
+	border: 1px solid #d0d7de;
+	border-radius: 8px;
+	background-color: #fff;
+	color: var(--color-text-heading);
+	box-shadow: 0 16px 40px rgb(0 0 0 / 24%);
+	overflow: hidden;
+
+	&[open] {
+		display: block;
+	}
+}
+
+.panel-modal-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 14px 18px;
+	border-bottom: 1px solid #e5e8ec;
+}
+
+.panel-modal-title {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 600;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.panel-modal-close {
+	background: transparent;
+	border: 0;
+	color: var(--color-text);
+	cursor: pointer;
+	padding: 4px 8px;
+	border-radius: 4px;
+
+	&:hover {
+		background-color: rgb(0 0 0 / 6%);
+		color: var(--color-text-heading);
+	}
+}
+
+.panel-modal-body {
+	padding: 16px 18px;
+}
+
+.panel-modal-summary {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 10px 12px;
+	margin-bottom: 14px;
+	border-radius: 6px;
+	background-color: #f6f8fa;
+	border: 1px solid #e5e8ec;
+	font-size: 13px;
+}
+
+.panel-modal-label {
+	color: var(--color-text);
+	margin-right: 4px;
+}
+
+.panel-modal-warning {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 10px 12px;
+	border-radius: 6px;
+	background-color: #fff8e6;
+	border: 1px solid #f5d68a;
+	font-size: 12px;
+	line-height: 1.45;
+	color: #6b4e00;
+}
+
+.panel-modal-footer {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	padding: 12px 18px;
+	border-top: 1px solid #e5e8ec;
+	background-color: #f8f9fb;
+}
+
+/* User subscription controls & badges
+   ========================================================================== */
+
+.sub-box {
+	padding: 14px 16px;
+	border: 1px solid #d9dee3;
+	border-radius: 6px;
+	background-color: #f8f9fb;
+}
+
+.sub-box-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+.sub-box-title {
+	font-weight: 600;
+	font-size: 14px;
+	color: var(--color-text-heading);
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.sub-box-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	gap: 12px;
+}
+
+.sub-quick-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 10px;
+}
+
+.sub-quick-label {
+	font-size: 12px;
+	color: var(--color-text);
+}
+
+.sub-quick-btn {
+	padding: 4px 10px;
+	font-size: 12px;
+	font-weight: 600;
+	border: 1px solid #cdd5de;
+	border-radius: 999px;
+	background-color: #fff;
+	color: var(--color-text-heading);
+	cursor: pointer;
+	transition: background-color 0.15s ease, border-color 0.15s ease;
+
+	&:hover,
+	&.is-selected {
+		border-color: var(--color-text-link);
+		background-color: #e8f3fc;
+		color: var(--color-text-link);
+	}
+}
+
+.sub-box-options {
+	margin-top: 12px;
+	padding-top: 10px;
+	border-top: 1px solid #e5e8ec;
+}
+
+.sub-grace-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-top: 8px;
+
+	& .form-label {
+		margin-bottom: 0;
+		font-size: 13px;
+	}
+}
+
+.sub-grace-input {
+	width: 82px;
+}
+
+.sub-list-badge-wrap {
+	margin-top: 4px;
+}
+
+.sub-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.4;
+	white-space: nowrap;
+
+	&.sub-badge-sm {
+		padding: 1px 7px;
+		font-size: 10.5px;
+	}
+
+	&.is-active {
+		background-color: #e6f6e7;
+		color: #1f7a24;
+		border: 1px solid #b8e3ba;
+	}
+
+	&.is-warning {
+		background-color: #fff4db;
+		color: #9a5b00;
+		border: 1px solid #f5d284;
+	}
+
+	&.is-expired {
+		background-color: #fde8e8;
+		color: #b42318;
+		border: 1px solid #f5b5b5;
+	}
+
+	&.is-unlimited {
+		background-color: #edf1f5;
+		color: #55606e;
+		border: 1px solid #d5dde5;
+	}
+}

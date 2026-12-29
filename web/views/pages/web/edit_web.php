@@ -18,6 +18,16 @@
 			<a href="/edit/git/?<?= tohtml(http_build_query(["domain" => $v_domain, "token" => $_SESSION["token"]] + (!empty($user_plain) && isset($_SESSION["user"]) && $user_plain !== $_SESSION["user"] ? ["user" => $user_plain] : (!empty($_GET["user"]) ? ["user" => $_GET["user"]] : [])))) ?>" class="button button-secondary">
 				<i class="bi bi-github"></i><?= tohtml( "Git / GitHub") ?>
 			</a>
+			<?php if (($_SESSION["userContext"] ?? "") === "admin" && count($available_users ?? []) > 1) { ?>
+				<button
+					type="button"
+					class="button button-secondary js-open-owner-modal"
+					data-domain="<?= tohtml(trim($v_domain, "'")) ?>"
+					data-owner="<?= tohtml($user_plain) ?>"
+				>
+					<i class="bi bi-person-gear icon-teal"></i><?= tohtml("Cambiar propietario") ?>
+				</button>
+			<?php } ?>
 			<button type="submit" class="button" form="main-form">
 				<i class="bi bi-floppy icon-purple"></i><?= tohtml( "Guardar") ?>
 			</button>
@@ -506,3 +516,4 @@
 		</div>
 	</div>
 </div>
+<?php include __DIR__ . "/_change_owner_modal.php"; ?>

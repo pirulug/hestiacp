@@ -1750,6 +1750,24 @@ if (isset($v_ftp_users_updated)) {
 	}
 }
 
+// Available target users for domain ownership transfer (admin only)
+$available_users = [];
+if (($_SESSION["userContext"] ?? "") === "admin") {
+	exec(HESTIA_CMD . "v-list-users json", $users_output, $users_return_var);
+	if ($users_return_var === 0 && !empty($users_output)) {
+		$decoded_users = json_decode(implode("", $users_output), true);
+		if (is_array($decoded_users)) {
+			foreach ($decoded_users as $u_name => $u_info) {
+				if (($u_info["SUSPENDED"] ?? "no") !== "yes") {
+					$available_users[] = (string) $u_name;
+				}
+			}
+			sort($available_users, SORT_NATURAL | SORT_FLAG_CASE);
+		}
+	}
+	unset($users_output);
+}
+
 // Render page
 render_page($user, $TAB, "edit_web");
 
