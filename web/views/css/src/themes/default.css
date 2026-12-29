@@ -1544,6 +1544,12 @@
 	appearance: none;
 	transition: border-color 0.15s ease, background-color 0.15s ease;
 
+	&[type="date"],
+	&[type="time"],
+	&[type="datetime-local"] {
+		appearance: auto;
+	}
+
 	&:hover {
 		border-color: #9e9e9e;
 	}
@@ -1618,16 +1624,23 @@
 }
 
 .form-check {
-	position: relative;
-	padding-left: 20px;
-	margin-left: 3px;
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
 	min-height: 24px;
+	margin-bottom: 6px;
+
+	& label {
+		cursor: pointer;
+		line-height: 1.45;
+	}
 }
 
+input.form-check-input,
 .form-check-input {
-	position: absolute;
-	margin-top: 3px;
-	margin-left: -20px;
+	position: static;
+	flex-shrink: 0;
+	margin: 2px 0 0;
 }
 
 .form-control:disabled,
@@ -3790,6 +3803,7 @@ html[data-theme="light"] .theme-toggle-btn .theme-icon-moon {
 }
 
 .cron-file-picker {
+	margin: auto;
 	width: min(740px, calc(100vw - 32px));
 	max-height: min(82vh, 660px);
 	border: 1px solid #d0d7de;
@@ -4005,6 +4019,7 @@ html[data-theme="light"] .theme-toggle-btn .theme-icon-moon {
    ========================================================================== */
 
 .panel-modal {
+	margin: auto;
 	width: min(520px, calc(100vw - 32px));
 	border: 1px solid #d0d7de;
 	border-radius: 8px;

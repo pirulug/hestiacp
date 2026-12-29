@@ -621,7 +621,7 @@ if (!empty($v_repo) && preg_match('#^(?:https?://github\.com/|git@github\.com:)(
 
 <?php if ($v_configured) { ?>
 	<!-- Deploy Modal Dialog -->
-	<dialog id="deploy_dialog" class="modal" style="max-width: 520px; padding: 0;">
+	<dialog id="deploy_dialog" class="modal" style="max-width: 560px; padding: 0; margin: auto;">
 		<div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); display: flex; align-items: center; justify-content: space-between;">
 			<h2 class="modal-title" style="margin: 0; padding: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">
 				<i class="bi bi-arrow-repeat icon-green"></i><?= tohtml("Confirmar Despliegue / Git Pull") ?>
@@ -634,6 +634,22 @@ if (!empty($v_repo) && preg_match('#^(?:https?://github\.com/|git@github\.com:)(
 			<p class="u-mb10">
 				<?= tohtml("¿Cómo deseas realizar el despliegue para") ?> <strong><?= tohtml($v_domain) ?></strong>?
 			</p>
+			<div class="u-mb15">
+				<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+					<label for="deploy_commit_select" class="form-label u-mb0" style="font-size: 12px;">
+						<i class="bi bi-git icon-git u-mr5"></i><?= tohtml("Commit a desplegar") ?>
+					</label>
+					<button type="button" id="deploy_commits_refresh_btn" class="button button-secondary" style="font-size: 11px; padding: 2px 8px; min-width: auto;" onclick="loadDeployCommits(true)">
+						<i id="deploy_commits_refresh_icon" class="bi bi-arrow-clockwise icon-blue u-mr5"></i><?= tohtml("Actualizar commits") ?>
+					</button>
+				</div>
+				<select id="deploy_commit_select" class="form-select" style="font-size: 12px;">
+					<option value=""><?= tohtml("Ultimo commit de la rama (" . $v_branch . ")") ?></option>
+				</select>
+				<small id="deploy_commit_status" class="hint" style="display: block; margin-top: 5px; font-size: 11px;">
+					<?= tohtml("Por defecto se despliega el commit mas reciente de la rama.") ?>
+				</small>
+			</div>
 			<div style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; padding: 12px; margin-bottom: 12px;">
 				<div style="font-weight: 600; margin-bottom: 4px; color: #4ade80; display: flex; align-items: center; gap: 6px;">
 					<i class="bi bi-terminal"></i><?= tohtml("Comandos de Construcción (Build Pipeline)") ?>
@@ -708,9 +724,72 @@ function copyActiveLog(btn) {
 	setTimeout(function() { btn.innerHTML = orig; }, 1800);
 }
 
+var _deployCommitsLoaded = false;
+
+function loadDeployCommits(forceRefresh) {
+	var select = document.getElementById("deploy_commit_select");
+	var statusEl = document.getElementById("deploy_commit_status");
+	var btn = document.getElementById("deploy_commits_refresh_btn");
+	var icon = document.getElementById("deploy_commits_refresh_icon");
+	if (!select) return;
+
+	if (btn) btn.disabled = true;
+	if (icon) icon.classList.add("git-spin");
+	if (statusEl) {
+		statusEl.textContent = forceRefresh ? "Sincronizando commits desde el repositorio remoto..." : "Cargando commits disponibles...";
+	}
+
+	var fetchUrl = "/edit/git/?<?= http_build_query(["domain" => $v_domain, "action" => "fetch_commits", "token" => $_SESSION["token"]] + $git_user_query) ?>" + (forceRefresh ? "&refresh=1" : "&refresh=0");
+
+	fetch(fetchUrl, { credentials: "same-origin", headers: { Accept: "application/json" } })
+		.then(function(r) { return r.json(); })
+		.then(function(data) {
+			if (!data || data.status !== "ok" || !Array.isArray(data.commits)) {
+				if (statusEl) statusEl.textContent = (data && data.message) ? data.message : "No se pudieron cargar los commits.";
+				return;
+			}
+			_deployCommitsLoaded = true;
+			var previousVal = select.value;
+			select.textContent = "";
+
+			var defaultOpt = document.createElement("option");
+			defaultOpt.value = "";
+			defaultOpt.textContent = "Ultimo commit de la rama (<?= addslashes($v_branch) ?>)";
+			select.appendChild(defaultOpt);
+
+			data.commits.forEach(function(c) {
+				var opt = document.createElement("option");
+				opt.value = c.hash;
+				var msg = (c.message || "").length > 65 ? c.message.slice(0, 62) + "..." : (c.message || "");
+				var currentTag = c.is_current ? " [Actual]" : "";
+				opt.textContent = c.short + " - " + msg + " (" + (c.author || "") + ", " + (c.date || "") + ")" + currentTag;
+				if (previousVal && previousVal === c.hash) {
+					opt.selected = true;
+				}
+				select.appendChild(opt);
+			});
+
+			if (statusEl) {
+				statusEl.textContent = data.commits.length > 0
+					? "Mostrando los ultimos " + data.commits.length + " commits disponibles."
+					: "No se encontraron commits en esta rama.";
+			}
+		})
+		.catch(function() {
+			if (statusEl) statusEl.textContent = "Error al consultar los commits del repositorio.";
+		})
+		.finally(function() {
+			if (btn) btn.disabled = false;
+			if (icon) icon.classList.remove("git-spin");
+		});
+}
+
 function openDeployModal() {
 	var dialog = document.getElementById("deploy_dialog");
 	if (dialog) dialog.showModal();
+	if (!_deployCommitsLoaded) {
+		loadDeployCommits(true);
+	}
 }
 
 function closeDeployModal() {
@@ -719,11 +798,17 @@ function closeDeployModal() {
 }
 
 function executeDeploy(runBuild) {
+	var commitSelect = document.getElementById("deploy_commit_select");
+	var selectedCommit = commitSelect ? commitSelect.value.trim() : "";
 	closeDeployModal();
 	var spinner = document.querySelector(".js-spinner");
 	if (spinner) spinner.classList.add("is-active");
 	var baseUrl = "/edit/git/?<?= http_build_query(["domain" => $v_domain, "action" => "pull", "token" => $_SESSION["token"]] + $git_user_query) ?>";
-	window.location.href = baseUrl + "&build=" + (runBuild ? "yes" : "no");
+	var url = baseUrl + "&build=" + (runBuild ? "yes" : "no");
+	if (selectedCommit) {
+		url += "&commit=" + encodeURIComponent(selectedCommit);
+	}
+	window.location.href = url;
 }
 
 document.addEventListener("DOMContentLoaded", function() {

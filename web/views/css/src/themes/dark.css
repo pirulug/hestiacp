@@ -575,14 +575,20 @@
 		background-color: #222;
 		box-shadow: none;
 	}
+
+	&.highlighted {
+		color: #fff;
+		background-color: #2c4356;
+		border-color: #4fabe9;
+	}
 }
 
 .form-select {
 	background-color: #454545;
 	border-color: #606060;
 	color: #d4d4d4;
-	text-shadow: 0 0 0 #d4d4d4;
 	box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%23d4d4d4' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3E%3C/svg%3E");
 
 	&:hover {
 		border-color: #0090ff;
@@ -632,6 +638,14 @@
 
 .hint {
 	color: #a2a2a2;
+}
+
+.password-meter {
+	box-shadow: none;
+}
+
+.password-meter-input {
+	background: #3a3a3a;
 }
 
 /* Buttons

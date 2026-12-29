@@ -1,6 +1,6 @@
 #!/bin/bash
 # info: update / pull latest Git changes for web domain
-# options: USER DOMAIN [BRANCH] [RUN_BUILD]
+# options: USER DOMAIN [BRANCH] [RUN_BUILD] [COMMIT]
 #
 # example: v-update-web-domain-git admin example.com
 #
@@ -15,6 +15,7 @@ user=$1
 domain=$2
 branch_arg=$3
 run_build_arg=$4
+commit_arg=$5
 run_build="${run_build_arg:-yes}"
 
 # Includes
@@ -31,8 +32,11 @@ source_conf "$HESTIA/conf/hestia.conf"
 #                    Verifications                         #
 #----------------------------------------------------------#
 
-check_args '2' "$#" 'USER DOMAIN [BRANCH] [RUN_BUILD]'
+check_args '2' "$#" 'USER DOMAIN [BRANCH] [RUN_BUILD] [COMMIT]'
 is_format_valid 'user' 'domain'
+if [ -n "$commit_arg" ] && ! echo "$commit_arg" | grep -Eq '^[0-9a-fA-F]{7,40}$'; then
+	check_result "$E_INVALID" "Invalid commit hash format: $commit_arg"
+fi
 is_object_valid 'user' 'USER' "$user"
 is_object_unsuspended 'user' 'USER' "$user"
 is_object_valid 'web' 'DOMAIN' "$domain"
@@ -141,11 +145,9 @@ if [ "$zero_downtime" = "yes" ]; then
 	work_path="$release_dir"
 fi
 
-# Fetch and pull / reset hard to origin/branch
+# Fetch from origin
 if [ "$auth_type" = "ssh" ] && [ -f "$ssh_key_file" ]; then
-	user_exec env GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c safe.directory=* -C "$work_path" fetch origin "$branch" && \
-	user_exec git -c safe.directory=* -C "$work_path" checkout "$branch" && \
-	user_exec git -c safe.directory=* -C "$work_path" reset --hard origin/"$branch"
+	user_exec env GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c safe.directory=* -C "$work_path" fetch origin "$branch"
 elif [ "$auth_type" = "github_app" ]; then
 	gh_token=$("$BIN/v-get-github-token" "$user" 2>/dev/null)
 	if [ -z "$gh_token" ]; then
@@ -155,13 +157,20 @@ elif [ "$auth_type" = "github_app" ]; then
 		check_result "$E_CONNECT" "Failed to obtain ephemeral GitHub App token for user $user"
 	fi
 	gh_basic_b64=$(printf "x-access-token:%s" "$gh_token" | base64 -w 0 2>/dev/null || printf "x-access-token:%s" "$gh_token" | base64 | tr -d '\n')
-	user_exec git -c safe.directory=* -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${gh_basic_b64}" -C "$work_path" fetch origin "$branch" && \
-	user_exec git -c safe.directory=* -C "$work_path" checkout "$branch" && \
-	user_exec git -c safe.directory=* -C "$work_path" reset --hard origin/"$branch"
+	user_exec git -c safe.directory=* -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${gh_basic_b64}" -C "$work_path" fetch origin "$branch"
 else
-	user_exec git -c safe.directory=* -C "$work_path" fetch origin "$branch" && \
-	user_exec git -c safe.directory=* -C "$work_path" checkout "$branch" && \
-	user_exec git -c safe.directory=* -C "$work_path" reset --hard origin/"$branch"
+	user_exec git -c safe.directory=* -C "$work_path" fetch origin "$branch"
+fi
+
+if [ $? -eq 0 ]; then
+	if [ -n "$commit_arg" ]; then
+		# Deploy specific commit while keeping the configured branch pointing to it
+		user_exec git -c safe.directory=* -C "$work_path" cat-file -e "${commit_arg}^{commit}" 2>/dev/null && \
+		user_exec git -c safe.directory=* -C "$work_path" checkout -B "$branch" "$commit_arg"
+	else
+		user_exec git -c safe.directory=* -C "$work_path" checkout "$branch" && \
+		user_exec git -c safe.directory=* -C "$work_path" reset --hard origin/"$branch"
+	fi
 fi
 
 if [ $? -ne 0 ]; then

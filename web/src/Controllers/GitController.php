@@ -35,6 +35,10 @@ class GitController extends BaseController
 			return $this->fetchLogs($request, $userPlain, $domain);
 		}
 
+		if ($action === "fetch_commits") {
+			return $this->fetchCommits($request, $userPlain, $domain);
+		}
+
 		if ($action !== "") {
 			return $this->handleAction($request, $action, $userPlain, $domain, $userParam);
 		}
@@ -189,6 +193,63 @@ class GitController extends BaseController
 		]);
 	}
 
+	private function fetchCommits(Request $request, string $owner, string $domain): Response
+	{
+		verify_csrf($request->query);
+		session_write_close();
+
+		if (!preg_match("/^[a-zA-Z0-9_-]+$/", $owner) || !preg_match("/^[a-zA-Z0-9.-]+$/", $domain) || str_contains($domain, "..")) {
+			return $this->json(["status" => "error", "message" => "Parametros invalidos."], 400);
+		}
+
+		$refresh = !empty($request->query("refresh")) && (string) $request->query("refresh") !== "0";
+		$limitRaw = (string) $request->query("limit", "30");
+		$limit = ctype_digit($limitRaw) ? (string) min(100, max(1, (int) $limitRaw)) : "30";
+
+		$res = $this->cmd->run("v-list-web-domain-git-commits", [
+			$owner,
+			$domain,
+			$limit,
+			$refresh ? "yes" : "no",
+		]);
+
+		if ($res["code"] !== 0) {
+			return $this->json([
+				"status" => "error",
+				"message" => trim($res["raw"]) !== "" ? trim($res["raw"]) : "No se pudieron obtener los commits.",
+			], 400);
+		}
+
+		$currentHash = "";
+		$commits = [];
+		foreach ($res["output"] as $line) {
+			if (str_starts_with($line, "CURRENT")) {
+				$parts = explode("\t", $line, 2);
+				$currentHash = trim((string) ($parts[1] ?? ""));
+				continue;
+			}
+			$fields = explode("\x1f", $line, 5);
+			if (count($fields) < 5) {
+				continue;
+			}
+			[$hash, $short, $author, $date, $message] = $fields;
+			$commits[] = [
+				"hash" => $hash,
+				"short" => $short,
+				"author" => $author,
+				"date" => $date,
+				"message" => $message,
+				"is_current" => $currentHash !== "" && $hash === $currentHash,
+			];
+		}
+
+		return $this->json([
+			"status" => "ok",
+			"current_commit" => $currentHash,
+			"commits" => $commits,
+		]);
+	}
+
 	private function handleAction(Request $request, string $action, string $userPlain, string $domain, string $userParam): Response
 	{
 		verify_csrf($request->query);
@@ -197,11 +258,28 @@ class GitController extends BaseController
 		if ($action === "pull") {
 			$buildFlag = strtolower((string) $request->query("build", "yes"));
 			$runBuild = in_array($buildFlag, ["no", "0", "false", "skip"], true) ? "no" : "yes";
-			$res = $this->cmd->run("v-update-web-domain-git", [$userPlain, $domain, "", $runBuild]);
+			$commit = trim((string) $request->query("commit", ""));
+			if ($commit !== "" && !preg_match("/^[0-9a-fA-F]{7,40}$/", $commit)) {
+				$_SESSION["error_msg"] = "El hash de commit seleccionado no es valido.";
+				return $this->redirect($redirectUrl);
+			}
+
+			$args = [$userPlain, $domain, "", $runBuild];
+			if ($commit !== "") {
+				$args[] = $commit;
+			}
+			$res = $this->cmd->run("v-update-web-domain-git", $args);
 			if ($res["code"] === 0) {
-				$_SESSION["ok_msg"] = $runBuild === "no"
-					? "Git repository updated successfully (Build Pipeline skipped)."
-					: "Git repository updated and deployed successfully.";
+				$shortCommit = $commit !== "" ? substr($commit, 0, 7) : "";
+				if ($shortCommit !== "") {
+					$_SESSION["ok_msg"] = $runBuild === "no"
+						? sprintf("Commit %s desplegado correctamente (Build Pipeline omitido).", $shortCommit)
+						: sprintf("Commit %s desplegado y construido correctamente.", $shortCommit);
+				} else {
+					$_SESSION["ok_msg"] = $runBuild === "no"
+						? "Git repository updated successfully (Build Pipeline skipped)."
+						: "Git repository updated and deployed successfully.";
+				}
 			} else {
 				$_SESSION["error_msg"] = "Failed to update Git repository: " . implode(" ", $res["output"]);
 			}
