@@ -332,4 +332,101 @@ export default function handleWebSocketManager() {
 			}
 		});
 	}
+
+	// Edit endpoint modal
+	const editModal = document.querySelector(".js-ws-edit-modal");
+	if (editModal) {
+		const openEditBtns = root.querySelectorAll(".js-ws-open-edit");
+		const closeEditBtns = editModal.querySelectorAll(".js-ws-edit-close");
+		const editId = editModal.querySelector(".js-ws-edit-id");
+		const editPath = editModal.querySelector(".js-ws-edit-path");
+		const editPort = editModal.querySelector(".js-ws-edit-port");
+		const editTpath = editModal.querySelector(".js-ws-edit-tpath");
+		const editTimeout = editModal.querySelector(".js-ws-edit-timeout");
+		const editTokenToggle = editModal.querySelector(".js-ws-edit-token-toggle");
+		const editTokenFields = editModal.querySelector(".js-ws-edit-token-fields");
+		const editToken = editModal.querySelector(".js-ws-edit-token");
+		const editGenToken = editModal.querySelector(".js-ws-edit-gen-token");
+		const editOrigins = editModal.querySelector(".js-ws-edit-origins");
+		const editIps = editModal.querySelector(".js-ws-edit-ips");
+		const editMaxConns = editModal.querySelector(".js-ws-edit-maxconns");
+		const editManagedToggle = editModal.querySelector(".js-ws-edit-managed-toggle");
+		const editManagedFields = editModal.querySelector(".js-ws-edit-managed-fields");
+		const editWorkdir = editModal.querySelector(".js-ws-edit-workdir");
+		const editCmd = editModal.querySelector(".js-ws-edit-cmd");
+
+		const syncEditToken = () => {
+			if (editTokenFields && editTokenToggle) {
+				editTokenFields.hidden = !editTokenToggle.checked;
+			}
+		};
+
+		const syncEditManaged = () => {
+			if (editManagedFields && editManagedToggle) {
+				editManagedFields.hidden = !editManagedToggle.checked;
+				if (editCmd) {
+					editCmd.required = editManagedToggle.checked;
+				}
+			}
+		};
+
+		if (editTokenToggle) {
+			editTokenToggle.addEventListener("change", syncEditToken);
+		}
+		if (editManagedToggle) {
+			editManagedToggle.addEventListener("change", syncEditManaged);
+		}
+		if (editGenToken && editToken) {
+			editGenToken.addEventListener("click", () => {
+				const bytes = new Uint8Array(24);
+				window.crypto.getRandomValues(bytes);
+				editToken.value = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+			});
+		}
+
+		openEditBtns.forEach((btn) => {
+			btn.addEventListener("click", () => {
+				const d = btn.dataset;
+				if (editId) editId.value = d.id || "";
+				if (editPath) editPath.value = d.path || "/ws";
+				if (editPort) editPort.value = d.port || "8080";
+				if (editTpath) editTpath.value = d.tpath || "";
+				if (editTimeout) editTimeout.value = d.timeout || "86400";
+				if (editOrigins) editOrigins.value = d.origins || "";
+				if (editIps) editIps.value = d.ips || "";
+				if (editMaxConns) editMaxConns.value = d.maxconns || "0";
+
+				const hasToken = Boolean(d.token);
+				if (editTokenToggle) editTokenToggle.checked = hasToken;
+				if (editToken) editToken.value = d.token || "";
+				syncEditToken();
+
+				const isManaged = d.managed === "yes";
+				if (editManagedToggle) editManagedToggle.checked = isManaged;
+				if (editWorkdir) editWorkdir.value = d.workdir || root.dataset.defaultWorkdir || "";
+				if (editCmd) editCmd.value = d.cmd || "";
+				syncEditManaged();
+
+				if (typeof editModal.showModal === "function") {
+					editModal.showModal();
+				} else {
+					editModal.setAttribute("open", "");
+				}
+			});
+		});
+
+		closeEditBtns.forEach((btn) => {
+			btn.addEventListener("click", () => {
+				if (editModal.open) {
+					editModal.close();
+				}
+			});
+		});
+
+		editModal.addEventListener("click", (event) => {
+			if (event.target === editModal) {
+				editModal.close();
+			}
+		});
+	}
 }

@@ -328,6 +328,25 @@ $ws_endpoints = is_array($v_endpoints ?? null) ? $v_endpoints : [];
 											<i class="bi bi-plug icon-lightblue u-mr5"></i><?= tohtml("Probar") ?>
 										</button>
 
+										<button
+											type="button"
+											class="button button-secondary ws-btn-sm js-ws-open-edit"
+											data-id="<?= tohtml($ep_id) ?>"
+											data-path="<?= tohtml($ep_path) ?>"
+											data-port="<?= tohtml($ep_port) ?>"
+											data-tpath="<?= tohtml($ep_tpath) ?>"
+											data-timeout="<?= tohtml((string) ($ep["READ_TIMEOUT"] ?? "86400")) ?>"
+											data-managed="<?= $ep_managed ? "yes" : "no" ?>"
+											data-workdir="<?= tohtml((string) ($ep["WORK_DIR"] ?? ($v_default_work_dir ?? ""))) ?>"
+											data-cmd="<?= tohtml((string) ($ep["START_CMD"] ?? "")) ?>"
+											data-ips="<?= tohtml($ep_allowed_ips) ?>"
+											data-origins="<?= tohtml($ep_allowed_origins) ?>"
+											data-maxconns="<?= tohtml((string) $ep_max_conns) ?>"
+											data-token="<?= tohtml($ep_token) ?>"
+										>
+											<i class="bi bi-pencil icon-orange u-mr5"></i><?= tohtml("Editar") ?>
+										</button>
+
 										<?php if ($ep_token !== "") { ?>
 											<a
 												href="/edit/websocket/?<?= tohtml(http_build_query(["domain" => $v_domain, "action" => "rotate_token", "id" => $ep_id, "token" => $_SESSION["token"]] + $ws_user_query)) ?>"
@@ -461,4 +480,103 @@ $ws_endpoints = is_array($v_endpoints ?? null) ? $v_endpoints : [];
 			<?= tohtml("Cerrar") ?>
 		</button>
 	</div>
+</dialog>
+
+<dialog class="panel-modal ws-edit-modal js-ws-edit-modal" aria-labelledby="ws-edit-modal-title">
+	<form method="post" action="/edit/websocket/?<?= tohtml(http_build_query(["domain" => $v_domain] + $ws_user_query)) ?>">
+		<input type="hidden" name="token" value="<?= tohtml($_SESSION["token"]) ?>">
+		<input type="hidden" name="edit_ws" value="1">
+		<input type="hidden" name="v_ws_id" value="" class="js-ws-edit-id">
+
+		<div class="panel-modal-header">
+			<h2 id="ws-edit-modal-title" class="panel-modal-title">
+				<i class="bi bi-pencil icon-orange"></i><?= tohtml("Editar endpoint WebSocket") ?>
+			</h2>
+			<button type="button" class="panel-modal-close js-ws-edit-close" title="<?= tohtml("Cerrar") ?>" aria-label="<?= tohtml("Cerrar") ?>">
+				<i class="bi bi-x-lg"></i>
+			</button>
+		</div>
+
+		<div class="panel-modal-body">
+			<div class="ws-form-grid">
+				<div class="u-mb10">
+					<label for="ws_edit_path" class="form-label"><?= tohtml("Ruta publica") ?></label>
+					<input type="text" class="form-control js-ws-edit-path" name="v_ws_path" id="ws_edit_path" required>
+				</div>
+				<div class="u-mb10">
+					<label for="ws_edit_port" class="form-label"><?= tohtml("Puerto local") ?></label>
+					<input type="number" class="form-control js-ws-edit-port" name="v_target_port" id="ws_edit_port" min="1024" max="65535" required>
+				</div>
+			</div>
+
+			<div class="ws-form-grid">
+				<div class="u-mb10">
+					<label for="ws_edit_tpath" class="form-label"><?= tohtml("Ruta backend (opcional)") ?></label>
+					<input type="text" class="form-control js-ws-edit-tpath" name="v_target_path" id="ws_edit_tpath">
+				</div>
+				<div class="u-mb10">
+					<label for="ws_edit_timeout" class="form-label"><?= tohtml("Timeout (segundos)") ?></label>
+					<input type="number" class="form-control js-ws-edit-timeout" name="v_read_timeout" id="ws_edit_timeout" min="60" max="86400">
+				</div>
+			</div>
+
+			<div class="ws-managed-box u-mt10 u-mb10">
+				<div class="form-check">
+					<input class="form-check-input js-ws-edit-token-toggle" type="checkbox" name="v_require_token" id="ws_edit_require_token" value="yes">
+					<label for="ws_edit_require_token"><?= tohtml("Proteger con Token / Hash de acceso") ?></label>
+				</div>
+				<div class="js-ws-edit-token-fields u-mt10" hidden>
+					<label for="ws_edit_token" class="form-label"><?= tohtml("Token / Hash secreto") ?></label>
+					<div class="ws-tester-row">
+						<input type="text" class="form-control js-ws-edit-token" name="v_auth_token" id="ws_edit_token" placeholder="<?= tohtml("Vacio para generar automaticamente") ?>">
+						<button type="button" class="button button-secondary ws-btn-sm js-ws-edit-gen-token">
+							<i class="bi bi-arrow-repeat icon-green u-mr5"></i><?= tohtml("Generar") ?>
+						</button>
+					</div>
+				</div>
+
+				<div class="u-mt10">
+					<label for="ws_edit_origins" class="form-label"><?= tohtml("Dominios permitidos / Origin (separados por coma)") ?></label>
+					<input type="text" class="form-control js-ws-edit-origins" name="v_allowed_origins" id="ws_edit_origins" placeholder="<?= tohtml("https://" . $v_domain . ", app.ejemplo.com") ?>">
+				</div>
+
+				<div class="ws-form-grid u-mt10">
+					<div>
+						<label for="ws_edit_ips" class="form-label"><?= tohtml("IPs permitidas (separadas por coma)") ?></label>
+						<input type="text" class="form-control js-ws-edit-ips" name="v_allowed_ips" id="ws_edit_ips" placeholder="1.2.3.4, 10.0.0.0/24">
+					</div>
+					<div>
+						<label for="ws_edit_maxconns" class="form-label"><?= tohtml("Limite conexiones / IP") ?></label>
+						<input type="number" class="form-control js-ws-edit-maxconns" name="v_max_conns" id="ws_edit_maxconns" min="0" max="10000" value="0">
+					</div>
+				</div>
+			</div>
+
+			<div class="ws-managed-box">
+				<div class="form-check">
+					<input class="form-check-input js-ws-edit-managed-toggle" type="checkbox" name="v_managed_service" id="ws_edit_managed" value="yes">
+					<label for="ws_edit_managed"><?= tohtml("Administrar servidor en segundo plano (systemd)") ?></label>
+				</div>
+				<div class="js-ws-edit-managed-fields u-mt10" hidden>
+					<div class="u-mb10">
+						<label for="ws_edit_workdir" class="form-label"><?= tohtml("Directorio de trabajo") ?></label>
+						<input type="text" class="form-control js-ws-edit-workdir" name="v_work_dir" id="ws_edit_workdir">
+					</div>
+					<div class="u-mb0">
+						<label for="ws_edit_cmd" class="form-label"><?= tohtml("Comando de inicio") ?></label>
+						<input type="text" class="form-control js-ws-edit-cmd" name="v_start_cmd" id="ws_edit_cmd" placeholder="php cli/websocket.php">
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="panel-modal-footer">
+			<button type="button" class="button button-secondary js-ws-edit-close">
+				<?= tohtml("Cancelar") ?>
+			</button>
+			<button type="submit" class="button">
+				<i class="bi bi-floppy icon-purple u-mr5"></i><?= tohtml("Guardar cambios") ?>
+			</button>
+		</div>
+	</form>
 </dialog>

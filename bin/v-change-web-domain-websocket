@@ -1,0 +1,263 @@
+#!/bin/bash
+# info: update an existing WebSocket endpoint configuration and optional systemd service
+# options: USER DOMAIN WS_ID WS_PATH TARGET_PORT [TARGET_HOST] [TARGET_PATH] [READ_TIMEOUT] [MANAGED_SERVICE] [WORK_DIR] [START_CMD_B64] [ALLOWED_IPS] [MAX_CONNS] [AUTH_TOKEN] [ALLOWED_ORIGINS]
+#
+# example: v-change-web-domain-websocket admin example.com ws_1735612800_1234 /ws 8080 127.0.0.1 "" 86400 yes "/home/admin/web/example.com/public_html" "cGhwIGNsaS93ZWJzb2NrZXQucGhw" "1.2.3.4" 20 "newtoken123" "https://example.com"
+#
+# Updates an existing WebSocket endpoint, rebuilds Nginx config with validation,
+# and updates/restarts or removes the managed systemd service.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+user="$1"
+domain="$2"
+ws_id="$3"
+ws_path="$4"
+target_port="$5"
+target_host="${6:-127.0.0.1}"
+target_path="${7:-}"
+read_timeout="${8:-86400}"
+managed_service="${9:-no}"
+work_dir="${10:-}"
+start_cmd_b64="${11:-}"
+allowed_ips="${12:-}"
+max_conns="${13:-0}"
+auth_token="${14:-}"
+allowed_origins="${15:-}"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# shellcheck source=/usr/local/hestia/func/domain.sh
+source "$HESTIA/func/domain.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args '5' "$#" 'USER DOMAIN WS_ID WS_PATH TARGET_PORT [TARGET_HOST] [TARGET_PATH] [READ_TIMEOUT] [MANAGED_SERVICE] [WORK_DIR] [START_CMD_B64] [ALLOWED_IPS] [MAX_CONNS] [AUTH_TOKEN] [ALLOWED_ORIGINS]'
+is_format_valid 'user' 'domain'
+is_object_valid 'user' 'USER' "$user"
+is_object_unsuspended 'user' 'USER' "$user"
+is_object_valid 'web' 'DOMAIN' "$domain"
+is_object_unsuspended 'web' 'DOMAIN' "$domain"
+
+check_hestia_demo_mode
+
+if ! echo "$ws_id" | grep -Eq '^[a-zA-Z0-9_-]+$'; then
+	check_result "$E_INVALID" "Invalid WebSocket ID: $ws_id"
+fi
+
+ws_conf="$USER_DATA/websocket.conf"
+if [ ! -f "$ws_conf" ] || ! grep -q "^ID='$ws_id' DOMAIN='$domain' " "$ws_conf" 2> /dev/null; then
+	check_result "$E_NOTEXIST" "WebSocket $ws_id does not exist for domain $domain"
+fi
+
+old_line=$(grep -m 1 "^ID='$ws_id' DOMAIN='$domain' " "$ws_conf")
+OLD_MANAGED_SERVICE=""
+OLD_SERVICE_NAME=""
+OLD_SUSPENDED=""
+OLD_DATE=""
+OLD_TIME=""
+parse_object_kv_list "$old_line"
+OLD_MANAGED_SERVICE="${MANAGED_SERVICE:-no}"
+OLD_SERVICE_NAME="${SERVICE_NAME:-}"
+OLD_SUSPENDED="${SUSPENDED:-no}"
+OLD_DATE="${DATE:-$(date +'%F')}"
+OLD_TIME="${TIME:-$(date +'%T')}"
+
+# Validate WebSocket path
+if ! echo "$ws_path" | grep -Eq '^/[a-zA-Z0-9._/-]*$' || echo "$ws_path" | grep -q '\.\.'; then
+	check_result "$E_INVALID" "Invalid WebSocket path: $ws_path"
+fi
+
+# Prevent duplicate path on another endpoint of the same domain
+if grep -v "^ID='$ws_id' " "$ws_conf" | grep -q "DOMAIN='$domain' WS_PATH='$ws_path'" 2> /dev/null; then
+	check_result "$E_EXISTS" "WebSocket path $ws_path is already configured for domain $domain"
+fi
+
+# Validate target port
+if ! echo "$target_port" | grep -Eq '^[0-9]+$' || [ "$target_port" -lt 1024 ] || [ "$target_port" -gt 65535 ]; then
+	check_result "$E_INVALID" "Invalid target port: $target_port (must be 1024-65535)"
+fi
+
+# Validate target host
+if [ "$target_host" != "127.0.0.1" ] && [ "$target_host" != "localhost" ]; then
+	check_result "$E_INVALID" "Invalid target host: $target_host (only 127.0.0.1 or localhost allowed)"
+fi
+
+# Validate optional target path
+if [ -n "$target_path" ]; then
+	if ! echo "$target_path" | grep -Eq '^/[a-zA-Z0-9._/-]*$' || echo "$target_path" | grep -q '\.\.'; then
+		check_result "$E_INVALID" "Invalid target path: $target_path"
+	fi
+fi
+
+# Validate timeout
+if ! echo "$read_timeout" | grep -Eq '^[0-9]+$' || [ "$read_timeout" -lt 60 ] || [ "$read_timeout" -gt 86400 ]; then
+	check_result "$E_INVALID" "Invalid read timeout: $read_timeout (must be 60-86400 seconds)"
+fi
+
+if [ "$managed_service" != "yes" ] && [ "$managed_service" != "no" ]; then
+	check_result "$E_INVALID" "Invalid managed_service flag: $managed_service"
+fi
+
+# Validate allowed IPs
+if [ -n "$allowed_ips" ]; then
+	allowed_ips=$(echo "$allowed_ips" | tr -d '[:space:]')
+	IFS=',' read -ra ip_entries <<< "$allowed_ips"
+	clean_ips=()
+	for entry in "${ip_entries[@]}"; do
+		[ -z "$entry" ] && continue
+		if ! echo "$entry" | grep -Eq '^[0-9a-fA-F:.]+(/[0-9]{1,3})?$'; then
+			check_result "$E_INVALID" "Invalid IP/CIDR entry in allowed_ips: $entry"
+		fi
+		clean_ips+=("$entry")
+	done
+	allowed_ips=$(IFS=','; echo "${clean_ips[*]}")
+fi
+
+# Validate max connections per IP
+if [ -z "$max_conns" ]; then
+	max_conns="0"
+fi
+if ! echo "$max_conns" | grep -Eq '^[0-9]+$' || [ "$max_conns" -gt 10000 ]; then
+	check_result "$E_INVALID" "Invalid max_conns value: $max_conns (must be 0-10000)"
+fi
+
+# Validate optional auth token
+if [ "$auth_token" = "auto" ]; then
+	auth_token=$(openssl rand -hex 24 2> /dev/null || generate_password '32' | tr -dc 'a-zA-Z0-9')
+elif [ -n "$auth_token" ]; then
+	if ! echo "$auth_token" | grep -Eq '^[a-zA-Z0-9._-]{8,128}$'; then
+		check_result "$E_INVALID" "Invalid auth_token format (expected 8-128 chars: a-zA-Z0-9._-)"
+	fi
+fi
+
+# Validate optional allowed origins / domains
+if [ -n "$allowed_origins" ]; then
+	allowed_origins=$(echo "$allowed_origins" | tr -d '[:space:]')
+	IFS=',' read -ra origin_entries <<< "$allowed_origins"
+	clean_origins=()
+	for entry in "${origin_entries[@]}"; do
+		[ -z "$entry" ] && continue
+		entry="${entry%/}"
+		if ! echo "$entry" | grep -Eq '^(https?://)?[a-zA-Z0-9.-]+(:[0-9]{1,5})?$'; then
+			check_result "$E_INVALID" "Invalid origin/domain entry in allowed_origins: $entry"
+		fi
+		clean_origins+=("$entry")
+	done
+	allowed_origins=$(IFS=','; echo "${clean_origins[*]}")
+fi
+
+domain_base="$HOMEDIR/$user/web/$domain"
+service_name=""
+start_cmd=""
+
+if [ "$managed_service" = "yes" ]; then
+	if [ -z "$start_cmd_b64" ]; then
+		check_result "$E_INVALID" "Start command is required when managed service is enabled"
+	fi
+	start_cmd=$(echo "$start_cmd_b64" | base64 --decode 2> /dev/null || echo "$start_cmd_b64" | base64 -d 2> /dev/null)
+	start_cmd=$(echo "$start_cmd" | tr -d '\r\n')
+	if [ -z "$start_cmd" ]; then
+		check_result "$E_INVALID" "Decoded start command is empty"
+	fi
+	start_cmd_b64=$(printf "%s" "$start_cmd" | base64 -w 0 2> /dev/null || printf "%s" "$start_cmd" | base64 | tr -d '\n')
+
+	if [ -z "$work_dir" ]; then
+		work_dir="$domain_base/public_html"
+	fi
+	resolved_work_dir=$(readlink -f "$work_dir" 2> /dev/null || echo "")
+	if [ -z "$resolved_work_dir" ] || [ ! -d "$resolved_work_dir" ]; then
+		check_result "$E_NOTEXIST" "Working directory does not exist: $work_dir"
+	fi
+	case "$resolved_work_dir" in
+		"$domain_base"|"$domain_base"/*) work_dir="$resolved_work_dir" ;;
+		*) check_result "$E_FORBIDEN" "Working directory must be inside $domain_base" ;;
+	esac
+
+	service_name="${OLD_SERVICE_NAME:-hestia-ws-${user}-${ws_id}.service}"
+else
+	work_dir=""
+	start_cmd_b64=""
+fi
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+backup_conf=$(mktemp)
+cp -a "$ws_conf" "$backup_conf"
+
+record_line="ID='$ws_id' DOMAIN='$domain' WS_PATH='$ws_path' TARGET_HOST='$target_host' TARGET_PORT='$target_port' TARGET_PATH='$target_path' READ_TIMEOUT='$read_timeout' MANAGED_SERVICE='$managed_service' SERVICE_NAME='$service_name' WORK_DIR='$work_dir' START_CMD_B64='$start_cmd_b64' ALLOWED_IPS='$allowed_ips' MAX_CONNS='$max_conns' AUTH_TOKEN='$auth_token' ALLOWED_ORIGINS='$allowed_origins' SUSPENDED='$OLD_SUSPENDED' TIME='$OLD_TIME' DATE='$OLD_DATE'"
+
+tmp_conf=$(mktemp)
+grep -v "^ID='$ws_id' DOMAIN='$domain' " "$ws_conf" > "$tmp_conf" || true
+echo "$record_line" >> "$tmp_conf"
+mv -f "$tmp_conf" "$ws_conf"
+chmod 660 "$ws_conf"
+
+# Rebuild and validate Nginx WebSocket config; rollback websocket.conf on failure
+if ! "$BIN/v-manage-web-domain-websocket" "$user" "$domain" "all" "rebuild"; then
+	cp -a "$backup_conf" "$ws_conf"
+	rm -f "$backup_conf"
+	exit "$E_INVALID"
+fi
+rm -f "$backup_conf"
+
+# Sync systemd service unit
+if [ "$managed_service" = "yes" ]; then
+	log_dir="$domain_base/log"
+	log_file="$log_dir/ws_${ws_id}.log"
+	mkdir -p "$log_dir"
+	touch "$log_file"
+	chown "$user:$user" "$log_file"
+	chmod 640 "$log_file"
+
+	unit_file="/etc/systemd/system/${service_name}"
+	cat > "$unit_file" <<EOF
+[Unit]
+Description=PirulugCP WebSocket Service (${domain} ${ws_path})
+After=network.target
+
+[Service]
+Type=simple
+User=${user}
+Group=${user}
+WorkingDirectory=${work_dir}
+Environment=HOME=${HOMEDIR}/${user}
+Environment=PATH=${HOMEDIR}/${user}/.local/share/pnpm:${HOMEDIR}/${user}/.nvm/current/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/bin/bash -lc '${start_cmd//\'/\'\"\'\"\'}'
+Restart=always
+RestartSec=3
+StandardOutput=append:${log_file}
+StandardError=append:${log_file}
+
+[Install]
+WantedBy=multi-user.target
+EOF
+	chmod 644 "$unit_file"
+	systemctl daemon-reload > /dev/null 2>&1 || true
+	systemctl enable "$service_name" > /dev/null 2>&1 || true
+	systemctl restart "$service_name" > /dev/null 2>&1 || true
+elif [ "$OLD_MANAGED_SERVICE" = "yes" ] && [ -n "$OLD_SERVICE_NAME" ]; then
+	systemctl disable --now "$OLD_SERVICE_NAME" > /dev/null 2>&1 || true
+	rm -f "/etc/systemd/system/${OLD_SERVICE_NAME}"
+	systemctl daemon-reload > /dev/null 2>&1 || true
+fi
+
+#----------------------------------------------------------#
+#                       Hestia                             #
+#----------------------------------------------------------#
+
+"$BIN/v-log-action" "$user" "Info" "Web" "Updated WebSocket endpoint (Domain: $domain, ID: $ws_id, Path: $ws_path, Port: $target_port)."
+log_event "$OK" "$ARGUMENTS"
+
+exit 0

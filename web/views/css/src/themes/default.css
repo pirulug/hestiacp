@@ -4428,6 +4428,12 @@ html[data-theme="light"] .theme-toggle-btn .theme-icon-moon {
 	width: min(740px, calc(100vw - 32px));
 }
 
+.ws-edit-modal {
+	width: min(640px, calc(100vw - 32px));
+	max-height: 90vh;
+	overflow-y: auto;
+}
+
 .ws-log-output {
 	min-height: 240px;
 	max-height: 55vh;
