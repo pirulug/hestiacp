@@ -1,0 +1,75 @@
+#!/bin/bash
+# info: delete a WebSocket endpoint (and managed service if any) for a web domain
+# options: USER DOMAIN WS_ID
+#
+# example: v-delete-web-domain-websocket admin example.com ws_1735612800_1234
+#
+# Removes a WebSocket proxy rule from Nginx and stops/removes its systemd unit.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+user="$1"
+domain="$2"
+ws_id="$3"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# shellcheck source=/usr/local/hestia/func/domain.sh
+source "$HESTIA/func/domain.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args '3' "$#" 'USER DOMAIN WS_ID'
+is_format_valid 'user' 'domain'
+is_object_valid 'user' 'USER' "$user"
+is_object_valid 'web' 'DOMAIN' "$domain"
+
+check_hestia_demo_mode
+
+if ! echo "$ws_id" | grep -Eq '^[a-zA-Z0-9_-]+$'; then
+	check_result "$E_INVALID" "Invalid WebSocket ID: $ws_id"
+fi
+
+ws_conf="$USER_DATA/websocket.conf"
+if [ ! -f "$ws_conf" ] || ! grep -q "^ID='$ws_id' DOMAIN='$domain'" "$ws_conf" 2> /dev/null; then
+	check_result "$E_NOTEXIST" "WebSocket $ws_id does not exist for domain $domain"
+fi
+
+ws_line=$(grep -m 1 "^ID='$ws_id' DOMAIN='$domain'" "$ws_conf")
+MANAGED_SERVICE=""
+SERVICE_NAME=""
+WS_PATH=""
+parse_object_kv_list "$ws_line"
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+if [ "$MANAGED_SERVICE" = "yes" ] && [ -n "$SERVICE_NAME" ]; then
+	systemctl disable --now "$SERVICE_NAME" > /dev/null 2>&1 || true
+	rm -f "/etc/systemd/system/${SERVICE_NAME}"
+	systemctl daemon-reload > /dev/null 2>&1 || true
+fi
+
+sed -i "/^ID='$ws_id' DOMAIN='$domain' /d" "$ws_conf"
+
+# Rebuild Nginx config for remaining endpoints
+"$BIN/v-manage-web-domain-websocket" "$user" "$domain" "all" "rebuild"
+
+#----------------------------------------------------------#
+#                       Hestia                             #
+#----------------------------------------------------------#
+
+"$BIN/v-log-action" "$user" "Info" "Web" "Deleted WebSocket endpoint (Domain: $domain, ID: $ws_id, Path: $WS_PATH)."
+log_event "$OK" "$ARGUMENTS"
+
+exit 0

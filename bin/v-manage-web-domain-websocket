@@ -1,0 +1,179 @@
+#!/bin/bash
+# info: manage WebSocket service lifecycle or rebuild Nginx WebSocket config
+# options: USER DOMAIN WS_ID ACTION
+#
+# example: v-manage-web-domain-websocket admin example.com ws_1735612800 restart
+# example: v-manage-web-domain-websocket admin example.com all rebuild
+#
+# Starts, stops, or restarts a managed WebSocket systemd service, or rebuilds
+# the Nginx WebSocket proxy configuration for a web domain.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+user="$1"
+domain="$2"
+ws_id="$3"
+action="$4"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# shellcheck source=/usr/local/hestia/func/domain.sh
+source "$HESTIA/func/domain.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+rebuild_nginx_ws_conf() {
+	local conf_dir="$HOMEDIR/$user/conf/web/$domain"
+	local http_conf="$conf_dir/nginx.conf_websocket"
+	local ssl_conf="$conf_dir/nginx.ssl.conf_websocket"
+	local ws_conf="$USER_DATA/websocket.conf"
+	local tmp_conf backup_http backup_ssl has_entries
+
+	mkdir -p "$conf_dir"
+	tmp_conf=$(mktemp)
+	has_entries="no"
+
+	if [ -f "$ws_conf" ]; then
+		while IFS= read -r line; do
+			[ -z "$line" ] && continue
+			ID=""
+			DOMAIN=""
+			WS_PATH=""
+			TARGET_HOST=""
+			TARGET_PORT=""
+			TARGET_PATH=""
+			READ_TIMEOUT=""
+			SUSPENDED=""
+			parse_object_kv_list "$line"
+			[ "$DOMAIN" != "$domain" ] && continue
+			[ "$SUSPENDED" = "yes" ] && continue
+			[ -z "$WS_PATH" ] && continue
+			[ -z "$TARGET_PORT" ] && continue
+
+			has_entries="yes"
+			local host="${TARGET_HOST:-127.0.0.1}"
+			local timeout="${READ_TIMEOUT:-86400}"
+			local upstream="http://${host}:${TARGET_PORT}${TARGET_PATH}"
+
+			cat >> "$tmp_conf" <<EOF
+# WebSocket ID: ${ID}
+location ${WS_PATH} {
+	proxy_pass ${upstream};
+	proxy_http_version 1.1;
+	proxy_set_header Upgrade \$http_upgrade;
+	proxy_set_header Connection "upgrade";
+	proxy_set_header Host \$host;
+	proxy_set_header X-Real-IP \$remote_addr;
+	proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+	proxy_set_header X-Forwarded-Proto \$scheme;
+	proxy_read_timeout ${timeout}s;
+	proxy_send_timeout ${timeout}s;
+	proxy_buffering off;
+}
+
+EOF
+		done < "$ws_conf"
+	fi
+
+	backup_http=$(mktemp)
+	backup_ssl=$(mktemp)
+	[ -f "$http_conf" ] && cp -a "$http_conf" "$backup_http"
+	[ -f "$ssl_conf" ] && cp -a "$ssl_conf" "$backup_ssl"
+
+	if [ "$has_entries" = "yes" ]; then
+		cp "$tmp_conf" "$http_conf"
+		cp "$tmp_conf" "$ssl_conf"
+		chmod 644 "$http_conf" "$ssl_conf"
+	else
+		rm -f "$http_conf" "$ssl_conf"
+	fi
+	rm -f "$tmp_conf"
+
+	if command -v nginx > /dev/null 2>&1; then
+		if ! nginx -t > /dev/null 2>&1; then
+			if [ -s "$backup_http" ]; then
+				cp -a "$backup_http" "$http_conf"
+			else
+				rm -f "$http_conf"
+			fi
+			if [ -s "$backup_ssl" ]; then
+				cp -a "$backup_ssl" "$ssl_conf"
+			else
+				rm -f "$ssl_conf"
+			fi
+			rm -f "$backup_http" "$backup_ssl"
+			check_result "$E_INVALID" "Nginx configuration test failed after updating WebSocket rules; changes reverted"
+		fi
+		systemctl reload nginx > /dev/null 2>&1 || "$BIN/v-restart-web" yes > /dev/null 2>&1 || true
+	fi
+
+	rm -f "$backup_http" "$backup_ssl"
+}
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args '4' "$#" 'USER DOMAIN WS_ID ACTION'
+is_format_valid 'user' 'domain'
+is_object_valid 'user' 'USER' "$user"
+is_object_valid 'web' 'DOMAIN' "$domain"
+
+check_hestia_demo_mode
+
+case "$action" in
+	start|stop|restart|rebuild) ;;
+	*) check_result "$E_INVALID" "Invalid WebSocket action: $action" ;;
+esac
+
+if [ "$action" = "rebuild" ]; then
+	rebuild_nginx_ws_conf
+	exit 0
+fi
+
+if ! echo "$ws_id" | grep -Eq '^[a-zA-Z0-9_-]+$'; then
+	check_result "$E_INVALID" "Invalid WebSocket ID: $ws_id"
+fi
+
+ws_conf="$USER_DATA/websocket.conf"
+if [ ! -f "$ws_conf" ] || ! grep -q "ID='$ws_id' DOMAIN='$domain'" "$ws_conf" 2> /dev/null; then
+	check_result "$E_NOTEXIST" "WebSocket $ws_id does not exist for domain $domain"
+fi
+
+ws_line=$(grep -m 1 "ID='$ws_id' DOMAIN='$domain'" "$ws_conf")
+MANAGED_SERVICE=""
+SERVICE_NAME=""
+parse_object_kv_list "$ws_line"
+
+if [ "$MANAGED_SERVICE" != "yes" ] || [ -z "$SERVICE_NAME" ]; then
+	check_result "$E_INVALID" "WebSocket $ws_id does not have a managed systemd service"
+fi
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+case "$action" in
+	start)
+		systemctl start "$SERVICE_NAME"
+		check_result $? "Failed to start WebSocket service $SERVICE_NAME"
+		;;
+	stop)
+		systemctl stop "$SERVICE_NAME"
+		check_result $? "Failed to stop WebSocket service $SERVICE_NAME"
+		;;
+	restart)
+		systemctl restart "$SERVICE_NAME"
+		check_result $? "Failed to restart WebSocket service $SERVICE_NAME"
+		;;
+esac
+
+"$BIN/v-log-action" "$user" "Info" "Web" "WebSocket service ${action} (Domain: $domain, ID: $ws_id)."
+log_event "$OK" "$ARGUMENTS"
+
+exit 0

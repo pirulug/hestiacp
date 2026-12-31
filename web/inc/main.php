@@ -277,6 +277,7 @@ function resolve_view_page(string $templateDir, string $page): string {
 		"list_ssl" => "web",
 		"list_webapps" => "web",
 		"setup_webapp" => "web",
+		"edit_web_websocket" => "web",
 		"edit_web_git" => "git",
 		"list_github" => "git",
 		"add_db" => "db",

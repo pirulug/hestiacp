@@ -30,6 +30,7 @@ import handleToggleAdvanced from './toggleAdvanced';
 import handleUnlimitedInput from './unlimitedInput';
 import handleUserSubscription from './userSubscription';
 import handleWebDomainOwner from './webDomainOwner';
+import handleWebSocketManager from './webSocketManager';
 import initWebTerminal from './webTerminal';
 
 initListeners();
@@ -60,6 +61,7 @@ function initListeners() {
 	handleToggleAdvanced();
 	handleUserSubscription();
 	handleWebDomainOwner();
+	handleWebSocketManager();
 	initRrdCharts();
 	initWebTerminal();
 }

@@ -1,0 +1,135 @@
+#!/bin/bash
+# info: list WebSocket endpoints configured for a web domain
+# options: USER DOMAIN [FORMAT]
+#
+# example: v-list-web-domain-websockets admin example.com json
+#
+# Outputs all WebSocket endpoints for a domain with live port and systemd status.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+user="$1"
+domain="$2"
+format="${3:-json}"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# shellcheck source=/usr/local/hestia/func/domain.sh
+source "$HESTIA/func/domain.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args '2' "$#" 'USER DOMAIN [FORMAT]'
+is_format_valid 'user' 'domain'
+is_object_valid 'user' 'USER' "$user"
+is_object_valid 'web' 'DOMAIN' "$domain"
+
+ws_conf="$USER_DATA/websocket.conf"
+
+if [ ! -f "$ws_conf" ] || ! grep -q "DOMAIN='$domain'" "$ws_conf" 2> /dev/null; then
+	if [ "$format" = "json" ]; then
+		echo "[]"
+	fi
+	exit 0
+fi
+
+# Collect listening TCP ports once for fast status lookup
+listening_ports=$(ss -ltn 2> /dev/null | awk 'NR>1 {print $4}' | sed -E 's/.*:([0-9]+)$/\1/' | sort -u)
+
+json_items="[]"
+
+while IFS= read -r line; do
+	[ -z "$line" ] && continue
+	ID=""
+	DOMAIN=""
+	WS_PATH=""
+	TARGET_HOST=""
+	TARGET_PORT=""
+	TARGET_PATH=""
+	READ_TIMEOUT=""
+	MANAGED_SERVICE=""
+	SERVICE_NAME=""
+	WORK_DIR=""
+	START_CMD_B64=""
+	SUSPENDED=""
+	DATE=""
+	TIME=""
+	parse_object_kv_list "$line"
+	[ "$DOMAIN" != "$domain" ] && continue
+
+	port_status="closed"
+	if echo "$listening_ports" | grep -qx "$TARGET_PORT"; then
+		port_status="listening"
+	fi
+
+	service_status="unmanaged"
+	if [ "$MANAGED_SERVICE" = "yes" ] && [ -n "$SERVICE_NAME" ]; then
+		if command -v systemctl > /dev/null 2>&1; then
+			service_status=$(systemctl is-active "$SERVICE_NAME" 2> /dev/null || true)
+			[ -z "$service_status" ] && service_status="inactive"
+		else
+			service_status="unknown"
+		fi
+	fi
+
+	start_cmd=""
+	if [ -n "$START_CMD_B64" ]; then
+		start_cmd=$(echo "$START_CMD_B64" | base64 --decode 2> /dev/null || echo "$START_CMD_B64" | base64 -d 2> /dev/null || echo "")
+	fi
+
+	if [ "$format" = "json" ]; then
+		item=$(jq -n \
+			--arg id "$ID" \
+			--arg domain "$DOMAIN" \
+			--arg ws_path "$WS_PATH" \
+			--arg target_host "${TARGET_HOST:-127.0.0.1}" \
+			--arg target_port "$TARGET_PORT" \
+			--arg target_path "$TARGET_PATH" \
+			--arg read_timeout "${READ_TIMEOUT:-86400}" \
+			--arg managed_service "${MANAGED_SERVICE:-no}" \
+			--arg service_name "$SERVICE_NAME" \
+			--arg work_dir "$WORK_DIR" \
+			--arg start_cmd "$start_cmd" \
+			--arg suspended "${SUSPENDED:-no}" \
+			--arg port_status "$port_status" \
+			--arg service_status "$service_status" \
+			--arg date "$DATE" \
+			--arg time "$TIME" \
+			'{
+				ID: $id,
+				DOMAIN: $domain,
+				WS_PATH: $ws_path,
+				TARGET_HOST: $target_host,
+				TARGET_PORT: $target_port,
+				TARGET_PATH: $target_path,
+				READ_TIMEOUT: $read_timeout,
+				MANAGED_SERVICE: $managed_service,
+				SERVICE_NAME: $service_name,
+				WORK_DIR: $work_dir,
+				START_CMD: $start_cmd,
+				SUSPENDED: $suspended,
+				PORT_STATUS: $port_status,
+				SERVICE_STATUS: $service_status,
+				DATE: $date,
+				TIME: $time
+			}')
+		json_items=$(jq -n --argjson arr "$json_items" --argjson obj "$item" '$arr + [$obj]')
+	else
+		printf "%s\t%s\t%s:%s%s\t%s\t%s\n" "$ID" "$WS_PATH" "${TARGET_HOST:-127.0.0.1}" "$TARGET_PORT" "$TARGET_PATH" "$port_status" "$service_status"
+	fi
+done < "$ws_conf"
+
+if [ "$format" = "json" ]; then
+	echo "$json_items"
+fi
+
+exit 0

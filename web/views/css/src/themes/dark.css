@@ -1075,3 +1075,31 @@
 		border-color: #505050;
 	}
 }
+
+/* WebSocket manager dark theme
+   ========================================================================== */
+
+.ws-card {
+	border-color: #464646;
+	background-color: #2c2c2c;
+}
+
+.ws-managed-box,
+.ws-endpoint-item {
+	border-color: #444;
+	background-color: #242424;
+}
+
+.ws-empty {
+	border-color: #4a4a4a;
+}
+
+.ws-icon-btn {
+	border-color: #4e4e4e;
+	color: #c7c7c7;
+
+	&:hover {
+		border-color: var(--color-text-link);
+		color: #7cc4fa;
+	}
+}

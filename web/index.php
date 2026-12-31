@@ -63,6 +63,7 @@ $tabMap = [
 	"/edit/server" => "SERVER",
 	"/list/github" => "GITHUB",
 	"/edit/git" => "WEB",
+	"/edit/websocket" => "WEB",
 ];
 foreach ($tabMap as $prefix => $tabName) {
 	if (str_starts_with($normalizedPath, $prefix)) {

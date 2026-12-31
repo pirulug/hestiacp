@@ -18,6 +18,9 @@
 			<a href="/edit/git/?<?= tohtml(http_build_query(["domain" => $v_domain, "token" => $_SESSION["token"]] + (!empty($user_plain) && isset($_SESSION["user"]) && $user_plain !== $_SESSION["user"] ? ["user" => $user_plain] : (!empty($_GET["user"]) ? ["user" => $_GET["user"]] : [])))) ?>" class="button button-secondary">
 				<i class="bi bi-github"></i><?= tohtml( "Git / GitHub") ?>
 			</a>
+			<a href="/edit/websocket/?<?= tohtml(http_build_query(["domain" => $v_domain, "token" => $_SESSION["token"]] + (!empty($user_plain) && isset($_SESSION["user"]) && $user_plain !== $_SESSION["user"] ? ["user" => $user_plain] : (!empty($_GET["user"]) ? ["user" => $_GET["user"]] : [])))) ?>" class="button button-secondary">
+				<i class="bi bi-broadcast icon-purple"></i><?= tohtml("WebSockets") ?>
+			</a>
 			<?php if (($_SESSION["userContext"] ?? "") === "admin" && count($available_users ?? []) > 1) { ?>
 				<button
 					type="button"

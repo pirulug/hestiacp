@@ -1,0 +1,186 @@
+#!/bin/bash
+# info: add WebSocket proxy (and optional managed systemd service) for a web domain
+# options: USER DOMAIN WS_PATH TARGET_PORT [TARGET_HOST] [TARGET_PATH] [READ_TIMEOUT] [MANAGED_SERVICE] [WORK_DIR] [START_CMD_B64]
+#
+# example: v-add-web-domain-websocket admin example.com /ws 8080 127.0.0.1 "" 86400 no "" ""
+#
+# Configures an Nginx WebSocket reverse proxy for a domain and optionally creates
+# a managed systemd service running under the domain owner account.
+
+#----------------------------------------------------------#
+#                Variables & Functions                     #
+#----------------------------------------------------------#
+
+user="$1"
+domain="$2"
+ws_path="$3"
+target_port="$4"
+target_host="${5:-127.0.0.1}"
+target_path="${6:-}"
+read_timeout="${7:-86400}"
+managed_service="${8:-no}"
+work_dir="${9:-}"
+start_cmd_b64="${10:-}"
+
+# Includes
+# shellcheck source=/etc/hestiacp/hestia.conf
+source /etc/hestiacp/hestia.conf
+# shellcheck source=/usr/local/hestia/func/main.sh
+source "$HESTIA/func/main.sh"
+# shellcheck source=/usr/local/hestia/func/domain.sh
+source "$HESTIA/func/domain.sh"
+# load config file
+source_conf "$HESTIA/conf/hestia.conf"
+
+#----------------------------------------------------------#
+#                    Verifications                         #
+#----------------------------------------------------------#
+
+check_args '4' "$#" 'USER DOMAIN WS_PATH TARGET_PORT [TARGET_HOST] [TARGET_PATH] [READ_TIMEOUT] [MANAGED_SERVICE] [WORK_DIR] [START_CMD_B64]'
+is_format_valid 'user' 'domain'
+is_object_valid 'user' 'USER' "$user"
+is_object_unsuspended 'user' 'USER' "$user"
+is_object_valid 'web' 'DOMAIN' "$domain"
+is_object_unsuspended 'web' 'DOMAIN' "$domain"
+
+check_hestia_demo_mode
+
+# Validate WebSocket path
+if ! echo "$ws_path" | grep -Eq '^/[a-zA-Z0-9._/-]*$' || echo "$ws_path" | grep -q '\.\.'; then
+	check_result "$E_INVALID" "Invalid WebSocket path: $ws_path"
+fi
+
+# Validate target port (non-privileged TCP ports)
+if ! echo "$target_port" | grep -Eq '^[0-9]+$' || [ "$target_port" -lt 1024 ] || [ "$target_port" -gt 65535 ]; then
+	check_result "$E_INVALID" "Invalid target port: $target_port (must be 1024-65535)"
+fi
+
+# Validate target host (restrict to loopback for safety)
+if [ "$target_host" != "127.0.0.1" ] && [ "$target_host" != "localhost" ]; then
+	check_result "$E_INVALID" "Invalid target host: $target_host (only 127.0.0.1 or localhost allowed)"
+fi
+
+# Validate optional target path
+if [ -n "$target_path" ]; then
+	if ! echo "$target_path" | grep -Eq '^/[a-zA-Z0-9._/-]*$' || echo "$target_path" | grep -q '\.\.'; then
+		check_result "$E_INVALID" "Invalid target path: $target_path"
+	fi
+fi
+
+# Validate timeout
+if ! echo "$read_timeout" | grep -Eq '^[0-9]+$' || [ "$read_timeout" -lt 60 ] || [ "$read_timeout" -gt 86400 ]; then
+	check_result "$E_INVALID" "Invalid read timeout: $read_timeout (must be 60-86400 seconds)"
+fi
+
+if [ "$managed_service" != "yes" ] && [ "$managed_service" != "no" ]; then
+	check_result "$E_INVALID" "Invalid managed_service flag: $managed_service"
+fi
+
+ws_conf="$USER_DATA/websocket.conf"
+if [ -f "$ws_conf" ] && grep -q "DOMAIN='$domain' WS_PATH='$ws_path'" "$ws_conf" 2> /dev/null; then
+	check_result "$E_EXISTS" "WebSocket path $ws_path is already configured for domain $domain"
+fi
+
+domain_base="$HOMEDIR/$user/web/$domain"
+service_name=""
+start_cmd=""
+
+if [ "$managed_service" = "yes" ]; then
+	if [ -z "$start_cmd_b64" ]; then
+		check_result "$E_INVALID" "Start command is required when managed service is enabled"
+	fi
+	start_cmd=$(echo "$start_cmd_b64" | base64 --decode 2> /dev/null || echo "$start_cmd_b64" | base64 -d 2> /dev/null)
+	start_cmd=$(echo "$start_cmd" | tr -d '\r\n')
+	if [ -z "$start_cmd" ]; then
+		check_result "$E_INVALID" "Decoded start command is empty"
+	fi
+	# Re-encode sanitized single-line command
+	start_cmd_b64=$(printf "%s" "$start_cmd" | base64 -w 0 2> /dev/null || printf "%s" "$start_cmd" | base64 | tr -d '\n')
+
+	if [ -z "$work_dir" ]; then
+		work_dir="$domain_base/public_html"
+	fi
+	resolved_work_dir=$(readlink -f "$work_dir" 2> /dev/null || echo "")
+	if [ -z "$resolved_work_dir" ] || [ ! -d "$resolved_work_dir" ]; then
+		check_result "$E_NOTEXIST" "Working directory does not exist: $work_dir"
+	fi
+	case "$resolved_work_dir" in
+		"$domain_base"|"$domain_base"/*) work_dir="$resolved_work_dir" ;;
+		*) check_result "$E_FORBIDEN" "Working directory must be inside $domain_base" ;;
+	esac
+else
+	work_dir=""
+	start_cmd_b64=""
+fi
+
+#----------------------------------------------------------#
+#                       Action                             #
+#----------------------------------------------------------#
+
+ws_id="ws_$(date +%s)_$RANDOM"
+if [ "$managed_service" = "yes" ]; then
+	service_name="hestia-ws-${user}-${ws_id}.service"
+fi
+
+rec_date=$(date +'%F')
+rec_time=$(date +'%T')
+
+if [ ! -f "$ws_conf" ]; then
+	touch "$ws_conf"
+	chmod 660 "$ws_conf"
+fi
+
+record_line="ID='$ws_id' DOMAIN='$domain' WS_PATH='$ws_path' TARGET_HOST='$target_host' TARGET_PORT='$target_port' TARGET_PATH='$target_path' READ_TIMEOUT='$read_timeout' MANAGED_SERVICE='$managed_service' SERVICE_NAME='$service_name' WORK_DIR='$work_dir' START_CMD_B64='$start_cmd_b64' SUSPENDED='no' TIME='$rec_time' DATE='$rec_date'"
+echo "$record_line" >> "$ws_conf"
+
+# Rebuild and validate Nginx WebSocket config
+if ! "$BIN/v-manage-web-domain-websocket" "$user" "$domain" "all" "rebuild"; then
+	sed -i "/^ID='$ws_id' /d" "$ws_conf"
+	exit "$E_INVALID"
+fi
+
+# Create and start systemd service if requested
+if [ "$managed_service" = "yes" ]; then
+	log_dir="$domain_base/log"
+	log_file="$log_dir/ws_${ws_id}.log"
+	mkdir -p "$log_dir"
+	touch "$log_file"
+	chown "$user:$user" "$log_file"
+	chmod 640 "$log_file"
+
+	unit_file="/etc/systemd/system/${service_name}"
+	cat > "$unit_file" <<EOF
+[Unit]
+Description=PirulugCP WebSocket Service (${domain} ${ws_path})
+After=network.target
+
+[Service]
+Type=simple
+User=${user}
+Group=${user}
+WorkingDirectory=${work_dir}
+Environment=HOME=${HOMEDIR}/${user}
+Environment=PATH=${HOMEDIR}/${user}/.local/share/pnpm:${HOMEDIR}/${user}/.nvm/current/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/bin/bash -lc '${start_cmd//\'/\'\"\'\"\'}'
+Restart=always
+RestartSec=3
+StandardOutput=append:${log_file}
+StandardError=append:${log_file}
+
+[Install]
+WantedBy=multi-user.target
+EOF
+	chmod 644 "$unit_file"
+	systemctl daemon-reload > /dev/null 2>&1 || true
+	systemctl enable --now "$service_name" > /dev/null 2>&1 || true
+fi
+
+#----------------------------------------------------------#
+#                       Hestia                             #
+#----------------------------------------------------------#
+
+"$BIN/v-log-action" "$user" "Info" "Web" "Added WebSocket endpoint (Domain: $domain, Path: $ws_path, Port: $target_port, Managed: $managed_service)."
+log_event "$OK" "$ARGUMENTS"
+
+echo "$ws_id"
+exit 0

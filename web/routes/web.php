@@ -14,6 +14,7 @@ use Hestia\Controllers\ServerController;
 use Hestia\Controllers\ServiceController;
 use Hestia\Controllers\UserController;
 use Hestia\Controllers\WebController;
+use Hestia\Controllers\WebSocketController;
 use Hestia\Http\Router;
 use Hestia\Middleware\AdminOnlyMiddleware;
 
@@ -34,9 +35,10 @@ return static function (Router $router): void {
 	$router->get("/list/backup", [BackupController::class, "index"]);
 	$router->get("/list/server", [ServerController::class, "index"], [AdminOnlyMiddleware::class]);
 
-	// Git / GitHub integration
+	// Git / GitHub & WebSocket integration
 	$router->any("/list/github", [GitHubController::class, "index"]);
 	$router->any("/edit/git", [GitController::class, "edit"]);
+	$router->any("/edit/websocket", [WebSocketController::class, "edit"]);
 
 	// Panel actions (100% routed)
 	$router->any("/add/access-key", ActionController::file("add/access-key/index.php"));

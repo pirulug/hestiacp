@@ -306,6 +306,16 @@
 				<span class="u-hide-desktop"><?= tohtml( "Git / GitHub") ?></span>
 			</a>
 			</li>
+			<li class="units-table-row-action" data-key-action="href">
+				<a
+				class="units-table-row-action-link"
+				href="/edit/websocket/?<?= tohtml(http_build_query(["domain" => $key, "token" => $_SESSION["token"]] + (!empty($user_plain) && isset($_SESSION["user"]) && $user_plain !== $_SESSION["user"] ? ["user" => $user_plain] : (!empty($_GET["user"]) ? ["user" => $_GET["user"]] : [])))) ?>"
+				title="<?= tohtml("WebSockets") ?>"
+				>
+				<i class="bi bi-broadcast icon-purple"></i>
+				<span class="u-hide-desktop"><?= tohtml("WebSockets") ?></span>
+			</a>
+			</li>
 			<?php if (($_SESSION["userContext"] ?? "") === "admin" && count($available_users ?? []) > 1) { ?>
 			<li class="units-table-row-action">
 				<button

@@ -106,6 +106,24 @@ if [ -n "$STATS" ] && [ "$STATS" != 'no' ]; then
 	rm -f /etc/awstats/$STATS.$domain.conf
 fi
 
+# Clean up any WebSocket endpoints and managed services for this domain
+if [ -f "$USER_DATA/websocket.conf" ] && grep -q "DOMAIN='$domain'" "$USER_DATA/websocket.conf" 2> /dev/null; then
+	while IFS= read -r ws_line; do
+		[ -z "$ws_line" ] && continue
+		ID=""
+		DOMAIN=""
+		MANAGED_SERVICE=""
+		SERVICE_NAME=""
+		parse_object_kv_list "$ws_line"
+		if [ "$DOMAIN" = "$domain" ] && [ "$MANAGED_SERVICE" = "yes" ] && [ -n "$SERVICE_NAME" ]; then
+			systemctl disable --now "$SERVICE_NAME" > /dev/null 2>&1 || true
+			rm -f "/etc/systemd/system/${SERVICE_NAME}"
+		fi
+	done < "$USER_DATA/websocket.conf"
+	sed -i "/DOMAIN='$domain' /d" "$USER_DATA/websocket.conf"
+	systemctl daemon-reload > /dev/null 2>&1 || true
+fi
+
 # Deleting logs
 rm -f /var/log/$WEB_SYSTEM/domains/$domain.log*
 rm -f /var/log/$WEB_SYSTEM/domains/$domain.bytes
