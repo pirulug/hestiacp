@@ -129,20 +129,20 @@ chmod 770 "$HOMEDIR/$user/tmp"
 if [ -d "$target_path/.git" ]; then
 	# Update remote origin
 	if [ "$auth_type" = "ssh" ] && [ -f "$ssh_key_file" ]; then
-		user_exec env GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c safe.directory=* -C "$target_path" remote set-url origin "$final_repo_url"
-		user_exec env GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c safe.directory=* -C "$target_path" fetch origin "$branch"
-		user_exec env GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c safe.directory=* -C "$target_path" checkout "$branch"
-		user_exec env GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c safe.directory=* -C "$target_path" reset --hard origin/"$branch"
+		user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c "safe.directory=*" -C "$target_path" remote set-url origin "$final_repo_url"
+		user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c "safe.directory=*" -C "$target_path" fetch origin "$branch"
+		user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c "safe.directory=*" -C "$target_path" checkout "$branch"
+		user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c "safe.directory=*" -C "$target_path" reset --hard origin/"$branch"
 	elif [ "$auth_type" = "github_app" ] && [ -n "$gh_basic_b64" ]; then
-		user_exec git -c safe.directory=* -C "$target_path" remote set-url origin "$final_repo_url"
-		user_exec git -c safe.directory=* -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${gh_basic_b64}" -C "$target_path" fetch origin "$branch"
-		user_exec git -c safe.directory=* -C "$target_path" checkout "$branch"
-		user_exec git -c safe.directory=* -C "$target_path" reset --hard origin/"$branch"
+		user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 git -c "safe.directory=*" -C "$target_path" remote set-url origin "$final_repo_url"
+		user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 git -c "safe.directory=*" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${gh_basic_b64}" -C "$target_path" fetch origin "$branch"
+		user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 git -c "safe.directory=*" -C "$target_path" checkout "$branch"
+		user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 git -c "safe.directory=*" -C "$target_path" reset --hard origin/"$branch"
 	else
-		user_exec git -c safe.directory=* -C "$target_path" remote set-url origin "$final_repo_url"
-		user_exec git -c safe.directory=* -C "$target_path" fetch origin "$branch"
-		user_exec git -c safe.directory=* -C "$target_path" checkout "$branch"
-		user_exec git -c safe.directory=* -C "$target_path" reset --hard origin/"$branch"
+		user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 git -c "safe.directory=*" -C "$target_path" remote set-url origin "$final_repo_url"
+		user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 git -c "safe.directory=*" -C "$target_path" fetch origin "$branch"
+		user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 git -c "safe.directory=*" -C "$target_path" checkout "$branch"
+		user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 git -c "safe.directory=*" -C "$target_path" reset --hard origin/"$branch"
 	fi
 else
 	# Clone into target path
@@ -151,17 +151,22 @@ else
 	mkdir -p "$temp_clone"
 	chown "$user:$user" "$temp_clone"
 
+	clone_err=""
 	if [ "$auth_type" = "ssh" ] && [ -f "$ssh_key_file" ]; then
-		user_exec env GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c safe.directory=* clone --branch "$branch" --depth 1 "$final_repo_url" "$temp_clone"
+		clone_err=$(user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c "safe.directory=*" clone --branch "$branch" --depth 1 "$final_repo_url" "$temp_clone" 2>&1)
 	elif [ "$auth_type" = "github_app" ] && [ -n "$gh_basic_b64" ]; then
-		user_exec git -c safe.directory=* -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${gh_basic_b64}" clone --branch "$branch" --depth 1 "$final_repo_url" "$temp_clone"
+		clone_err=$(user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 git -c "safe.directory=*" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${gh_basic_b64}" clone --branch "$branch" --depth 1 "$final_repo_url" "$temp_clone" 2>&1)
 	else
-		user_exec git -c safe.directory=* clone --branch "$branch" --depth 1 "$final_repo_url" "$temp_clone"
+		clone_err=$(user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 git -c "safe.directory=*" clone --branch "$branch" --depth 1 "$final_repo_url" "$temp_clone" 2>&1)
 	fi
 
 	if [ $? -ne 0 ]; then
 		rm -rf "$temp_clone"
-		check_result "$E_INVALID" "Failed to clone repository $repo_url (branch: $branch)"
+		if [ -n "$auth_token" ]; then
+			clone_err="${clone_err//$auth_token/***}"
+		fi
+		clone_err_one_line=$(printf "%s" "$clone_err" | tr '\r\n' ' ' | sed -E 's/[[:space:]]+/ /g' | cut -c1-300)
+		check_result "$E_INVALID" "Failed to clone repository $repo_url (branch: $branch): $clone_err_one_line"
 	fi
 
 	# Copy cloned files including .git into target path

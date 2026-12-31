@@ -147,7 +147,7 @@ fi
 
 # Fetch from origin
 if [ "$auth_type" = "ssh" ] && [ -f "$ssh_key_file" ]; then
-	user_exec env GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c safe.directory=* -C "$work_path" fetch origin "$branch"
+	user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -i $ssh_key_file -o StrictHostKeyChecking=accept-new -o BatchMode=yes" git -c "safe.directory=*" -C "$work_path" fetch origin "$branch"
 elif [ "$auth_type" = "github_app" ]; then
 	gh_token=$("$BIN/v-get-github-token" "$user" 2>/dev/null)
 	if [ -z "$gh_token" ]; then
@@ -157,19 +157,19 @@ elif [ "$auth_type" = "github_app" ]; then
 		check_result "$E_CONNECT" "Failed to obtain ephemeral GitHub App token for user $user"
 	fi
 	gh_basic_b64=$(printf "x-access-token:%s" "$gh_token" | base64 -w 0 2>/dev/null || printf "x-access-token:%s" "$gh_token" | base64 | tr -d '\n')
-	user_exec git -c safe.directory=* -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${gh_basic_b64}" -C "$work_path" fetch origin "$branch"
+	user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 git -c "safe.directory=*" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${gh_basic_b64}" -C "$work_path" fetch origin "$branch"
 else
-	user_exec git -c safe.directory=* -C "$work_path" fetch origin "$branch"
+	user_exec env HOME="$HOMEDIR/$user" GIT_TERMINAL_PROMPT=0 git -c "safe.directory=*" -C "$work_path" fetch origin "$branch"
 fi
 
 if [ $? -eq 0 ]; then
 	if [ -n "$commit_arg" ]; then
 		# Deploy specific commit while keeping the configured branch pointing to it
-		user_exec git -c safe.directory=* -C "$work_path" cat-file -e "${commit_arg}^{commit}" 2>/dev/null && \
-		user_exec git -c safe.directory=* -C "$work_path" checkout -B "$branch" "$commit_arg"
+		user_exec env HOME="$HOMEDIR/$user" git -c "safe.directory=*" -C "$work_path" cat-file -e "${commit_arg}^{commit}" 2>/dev/null && \
+		user_exec env HOME="$HOMEDIR/$user" git -c "safe.directory=*" -C "$work_path" checkout -B "$branch" "$commit_arg"
 	else
-		user_exec git -c safe.directory=* -C "$work_path" checkout "$branch" && \
-		user_exec git -c safe.directory=* -C "$work_path" reset --hard origin/"$branch"
+		user_exec env HOME="$HOMEDIR/$user" git -c "safe.directory=*" -C "$work_path" checkout "$branch" && \
+		user_exec env HOME="$HOMEDIR/$user" git -c "safe.directory=*" -C "$work_path" reset --hard origin/"$branch"
 	fi
 fi
 
