@@ -73,6 +73,11 @@ class WebSocketController extends BaseController
 		$managedService = !empty($request->post("v_managed_service")) ? "yes" : "no";
 		$workDir = trim((string) $request->post("v_work_dir", ""));
 		$startCmd = trim((string) $request->post("v_start_cmd", ""));
+		$allowedIpsRaw = trim((string) $request->post("v_allowed_ips", ""));
+		$allowedOriginsRaw = trim((string) $request->post("v_allowed_origins", ""));
+		$maxConnsRaw = trim((string) $request->post("v_max_conns", "0"));
+		$requireToken = !empty($request->post("v_require_token"));
+		$authToken = trim((string) $request->post("v_auth_token", ""));
 
 		if (!preg_match('/^\/[a-zA-Z0-9._\/-]*$/', $wsPath) || str_contains($wsPath, "..")) {
 			$_SESSION["error_msg"] = "La ruta WebSocket no es valida (ejemplo: /ws o /socket.io/).";
@@ -97,6 +102,62 @@ class WebSocketController extends BaseController
 			$readTimeout = "86400";
 		}
 
+		$allowedIps = "";
+		if ($allowedIpsRaw !== "") {
+			$parts = array_filter(array_map("trim", explode(",", $allowedIpsRaw)), static fn (string $v): bool => $v !== "");
+			foreach ($parts as $ipEntry) {
+				$ipOnly = $ipEntry;
+				if (str_contains($ipEntry, "/")) {
+					[$ipOnly, $prefix] = explode("/", $ipEntry, 2);
+					if (!ctype_digit($prefix) || (int) $prefix > 128) {
+						$_SESSION["error_msg"] = sprintf('Rango CIDR invalido en IPs permitidas: "%s".', $ipEntry);
+						return $this->redirect($redirectUrl);
+					}
+				}
+				if (filter_var($ipOnly, FILTER_VALIDATE_IP) === false) {
+					$_SESSION["error_msg"] = sprintf('Direccion IP invalida en IPs permitidas: "%s".', $ipEntry);
+					return $this->redirect($redirectUrl);
+				}
+			}
+			$allowedIps = implode(",", $parts);
+		}
+
+		$allowedOrigins = "";
+		if ($allowedOriginsRaw !== "") {
+			$parts = array_filter(array_map("trim", explode(",", $allowedOriginsRaw)), static fn (string $v): bool => $v !== "");
+			$cleanOrigins = [];
+			foreach ($parts as $orig) {
+				$orig = rtrim($orig, "/");
+				if (!preg_match('/^(https?:\/\/)?[a-zA-Z0-9.-]+(:[0-9]{1,5})?$/', $orig)) {
+					$_SESSION["error_msg"] = sprintf('Dominio u origen invalido: "%s".', $orig);
+					return $this->redirect($redirectUrl);
+				}
+				$cleanOrigins[] = $orig;
+			}
+			$allowedOrigins = implode(",", $cleanOrigins);
+		}
+
+		$maxConns = "0";
+		if ($maxConnsRaw !== "") {
+			if (!ctype_digit($maxConnsRaw) || (int) $maxConnsRaw > 10000) {
+				$_SESSION["error_msg"] = "El limite de conexiones simultaneas debe estar entre 0 y 10000.";
+				return $this->redirect($redirectUrl);
+			}
+			$maxConns = (string) (int) $maxConnsRaw;
+		}
+
+		$tokenArg = "";
+		if ($requireToken) {
+			if ($authToken === "") {
+				$tokenArg = "auto";
+			} elseif (!preg_match("/^[a-zA-Z0-9._-]{8,128}$/", $authToken)) {
+				$_SESSION["error_msg"] = "El token de acceso debe tener entre 8 y 128 caracteres (letras, numeros, ., _, -).";
+				return $this->redirect($redirectUrl);
+			} else {
+				$tokenArg = $authToken;
+			}
+		}
+
 		$startCmdB64 = "";
 		if ($managedService === "yes") {
 			if ($startCmd === "") {
@@ -117,6 +178,10 @@ class WebSocketController extends BaseController
 			$managedService,
 			$workDir,
 			$startCmdB64,
+			$allowedIps,
+			$maxConns,
+			$tokenArg,
+			$allowedOrigins,
 		]);
 		check_return_code($res["code"], $res["output"]);
 
@@ -150,7 +215,7 @@ class WebSocketController extends BaseController
 			return $this->redirect($redirectUrl);
 		}
 
-		if (in_array($action, ["start", "stop", "restart"], true)) {
+		if (in_array($action, ["start", "stop", "restart", "rotate_token"], true)) {
 			if ($wsId === "" || !preg_match("/^[a-zA-Z0-9_-]+$/", $wsId)) {
 				$_SESSION["error_msg"] = "Identificador de WebSocket no valido.";
 				return $this->redirect($redirectUrl);
@@ -162,6 +227,7 @@ class WebSocketController extends BaseController
 					"start" => "Servicio WebSocket iniciado correctamente.",
 					"stop" => "Servicio WebSocket detenido correctamente.",
 					"restart" => "Servicio WebSocket reiniciado correctamente.",
+					"rotate_token" => "Token de acceso WebSocket regenerado correctamente.",
 				];
 				$_SESSION["ok_msg"] = $labels[$action];
 			}

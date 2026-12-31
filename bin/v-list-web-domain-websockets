@@ -60,6 +60,10 @@ while IFS= read -r line; do
 	SERVICE_NAME=""
 	WORK_DIR=""
 	START_CMD_B64=""
+	ALLOWED_IPS=""
+	MAX_CONNS=""
+	AUTH_TOKEN=""
+	ALLOWED_ORIGINS=""
 	SUSPENDED=""
 	DATE=""
 	TIME=""
@@ -99,6 +103,10 @@ while IFS= read -r line; do
 			--arg service_name "$SERVICE_NAME" \
 			--arg work_dir "$WORK_DIR" \
 			--arg start_cmd "$start_cmd" \
+			--arg allowed_ips "$ALLOWED_IPS" \
+			--arg max_conns "${MAX_CONNS:-0}" \
+			--arg auth_token "$AUTH_TOKEN" \
+			--arg allowed_origins "$ALLOWED_ORIGINS" \
 			--arg suspended "${SUSPENDED:-no}" \
 			--arg port_status "$port_status" \
 			--arg service_status "$service_status" \
@@ -116,6 +124,10 @@ while IFS= read -r line; do
 				SERVICE_NAME: $service_name,
 				WORK_DIR: $work_dir,
 				START_CMD: $start_cmd,
+				ALLOWED_IPS: $allowed_ips,
+				MAX_CONNS: $max_conns,
+				AUTH_TOKEN: $auth_token,
+				ALLOWED_ORIGINS: $allowed_origins,
 				SUSPENDED: $suspended,
 				PORT_STATUS: $port_status,
 				SERVICE_STATUS: $service_status,

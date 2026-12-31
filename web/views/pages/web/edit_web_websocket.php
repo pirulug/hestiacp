@@ -104,6 +104,76 @@ $ws_endpoints = is_array($v_endpoints ?? null) ? $v_endpoints : [];
 
 					<div class="ws-managed-box u-mt10 u-mb15">
 						<div class="form-check">
+							<input class="form-check-input js-ws-token-toggle" type="checkbox" name="v_require_token" id="v_require_token" value="yes">
+							<label for="v_require_token">
+								<?= tohtml("Proteger con Token de acceso (tipo API)") ?>
+							</label>
+						</div>
+						<p class="hint u-mt5 u-mb0">
+							<?= tohtml("Exige ?token=..., cabecera X-WS-Token o Authorization: Bearer para permitir la conexion.") ?>
+						</p>
+
+						<div class="js-ws-token-fields u-mt10" hidden>
+							<label for="v_auth_token" class="form-label"><?= tohtml("Token secreto (vacio para generar automaticamente)") ?></label>
+							<div class="ws-tester-row">
+								<input
+									type="text"
+									class="form-control js-ws-token-input"
+									name="v_auth_token"
+									id="v_auth_token"
+									value=""
+									placeholder="<?= tohtml("Se generara automaticamente si se deja vacio") ?>"
+								>
+								<button type="button" class="button button-secondary ws-btn-sm js-ws-generate-token">
+									<i class="bi bi-arrow-repeat icon-green u-mr5"></i><?= tohtml("Generar") ?>
+								</button>
+							</div>
+						</div>
+
+						<div class="u-mt10">
+							<label for="v_allowed_origins" class="form-label"><?= tohtml("Dominios permitidos / Origin (opcional)") ?></label>
+							<input
+								type="text"
+								class="form-control"
+								name="v_allowed_origins"
+								id="v_allowed_origins"
+								value=""
+								placeholder="<?= tohtml("https://" . $v_domain . ", app.ejemplo.com") ?>"
+							>
+							<small class="hint"><?= tohtml("Separados por coma. Bloquea conexiones desde otras webs (header Origin).") ?></small>
+						</div>
+
+						<div class="ws-form-grid u-mt10">
+							<div>
+								<label for="v_allowed_ips" class="form-label"><?= tohtml("IPs permitidas (opcional)") ?></label>
+								<input
+									type="text"
+									class="form-control"
+									name="v_allowed_ips"
+									id="v_allowed_ips"
+									value=""
+									placeholder="1.2.3.4, 10.0.0.0/24"
+								>
+								<small class="hint"><?= tohtml("Separadas por coma. Vacio = cualquier IP.") ?></small>
+							</div>
+							<div>
+								<label for="v_max_conns" class="form-label"><?= tohtml("Limite conexiones / IP") ?></label>
+								<input
+									type="number"
+									class="form-control"
+									name="v_max_conns"
+									id="v_max_conns"
+									value="0"
+									min="0"
+									max="10000"
+								>
+								<small class="hint"><?= tohtml("0 = sin limite simultaneo.") ?></small>
+							</div>
+						</div>
+					</div>
+
+					<div class="ws-managed-box u-mt10 u-mb15">
+						<div class="form-check">
 							<input class="form-check-input js-ws-managed-toggle" type="checkbox" name="v_managed_service" id="v_managed_service" value="yes">
 							<label for="v_managed_service">
 								<?= tohtml("Administrar servidor en segundo plano (systemd)") ?>
@@ -170,7 +240,12 @@ $ws_endpoints = is_array($v_endpoints ?? null) ? $v_endpoints : [];
 								$ep_managed = ($ep["MANAGED_SERVICE"] ?? "no") === "yes";
 								$ep_port_up = ($ep["PORT_STATUS"] ?? "closed") === "listening";
 								$ep_svc_status = (string) ($ep["SERVICE_STATUS"] ?? "unmanaged");
+								$ep_allowed_ips = trim((string) ($ep["ALLOWED_IPS"] ?? ""));
+								$ep_allowed_origins = trim((string) ($ep["ALLOWED_ORIGINS"] ?? ""));
+								$ep_max_conns = (int) ($ep["MAX_CONNS"] ?? 0);
+								$ep_token = trim((string) ($ep["AUTH_TOKEN"] ?? ""));
 								$ep_url = $ws_scheme . "://" . $v_domain . $ep_path;
+								$ep_test_url = $ep_token !== "" ? $ep_url . "?token=" . urlencode($ep_token) : $ep_url;
 							?>
 								<div class="ws-endpoint-item">
 									<div class="ws-endpoint-top">
@@ -179,8 +254,8 @@ $ws_endpoints = is_array($v_endpoints ?? null) ? $v_endpoints : [];
 											<button
 												type="button"
 												class="ws-icon-btn js-ws-copy"
-												data-copy="<?= tohtml($ep_url) ?>"
-												title="<?= tohtml("Copiar URL WebSocket") ?>"
+												data-copy="<?= tohtml($ep_test_url) ?>"
+												title="<?= tohtml($ep_token !== "" ? "Copiar URL WebSocket con token" : "Copiar URL WebSocket") ?>"
 											>
 												<i class="bi bi-copy"></i>
 											</button>
@@ -194,6 +269,26 @@ $ws_endpoints = is_array($v_endpoints ?? null) ? $v_endpoints : [];
 													<?= tohtml("Servicio: " . $ep_svc_status) ?>
 												</span>
 											<?php } ?>
+											<?php if ($ep_token !== "") { ?>
+												<span class="sub-badge sub-badge-sm is-active">
+													<i class="bi bi-key-fill"></i> <?= tohtml("Token API") ?>
+												</span>
+											<?php } ?>
+											<?php if ($ep_max_conns > 0) { ?>
+												<span class="sub-badge sub-badge-sm is-unlimited">
+													<?= tohtml("Max " . $ep_max_conns . "/IP") ?>
+												</span>
+											<?php } ?>
+											<?php if ($ep_allowed_ips !== "") { ?>
+												<span class="sub-badge sub-badge-sm is-warning" title="<?= tohtml($ep_allowed_ips) ?>">
+													<?= tohtml("IPs restringidas") ?>
+												</span>
+											<?php } ?>
+											<?php if ($ep_allowed_origins !== "") { ?>
+												<span class="sub-badge sub-badge-sm is-warning" title="<?= tohtml($ep_allowed_origins) ?>">
+													<?= tohtml("Origin restringido") ?>
+												</span>
+											<?php } ?>
 										</div>
 									</div>
 
@@ -202,16 +297,47 @@ $ws_endpoints = is_array($v_endpoints ?? null) ? $v_endpoints : [];
 										<?php if ($ep_managed && !empty($ep["START_CMD"])) { ?>
 											<span><strong>Cmd:</strong> <code><?= tohtml($ep["START_CMD"]) ?></code></span>
 										<?php } ?>
+										<?php if ($ep_allowed_ips !== "") { ?>
+											<span><strong>IPs:</strong> <code><?= tohtml($ep_allowed_ips) ?></code></span>
+										<?php } ?>
+										<?php if ($ep_allowed_origins !== "") { ?>
+											<span><strong>Dominios:</strong> <code><?= tohtml($ep_allowed_origins) ?></code></span>
+										<?php } ?>
+										<?php if ($ep_token !== "") { ?>
+											<span>
+												<strong>Token:</strong>
+												<code><?= tohtml(substr($ep_token, 0, 6) . "..." . substr($ep_token, -4)) ?></code>
+												<button
+													type="button"
+													class="ws-icon-btn js-ws-copy"
+													data-copy="<?= tohtml($ep_token) ?>"
+													title="<?= tohtml("Copiar token API") ?>"
+												>
+													<i class="bi bi-copy"></i>
+												</button>
+											</span>
+										<?php } ?>
 									</div>
 
 									<div class="ws-endpoint-actions">
 										<button
 											type="button"
 											class="button button-secondary ws-btn-sm js-ws-load-tester"
-											data-url="<?= tohtml($ep_url) ?>"
+											data-url="<?= tohtml($ep_test_url) ?>"
 										>
 											<i class="bi bi-plug icon-lightblue u-mr5"></i><?= tohtml("Probar") ?>
 										</button>
+
+										<?php if ($ep_token !== "") { ?>
+											<a
+												href="/edit/websocket/?<?= tohtml(http_build_query(["domain" => $v_domain, "action" => "rotate_token", "id" => $ep_id, "token" => $_SESSION["token"]] + $ws_user_query)) ?>"
+												class="button button-secondary ws-btn-sm js-confirm-action"
+												data-confirm-title="<?= tohtml("Rotar token WebSocket") ?>"
+												data-confirm-message="<?= tohtml("¿Regenerar el token de acceso? Los clientes con el token anterior dejaran de conectar.") ?>"
+											>
+												<i class="bi bi-key icon-orange u-mr5"></i><?= tohtml("Rotar token") ?>
+											</a>
+										<?php } ?>
 
 										<?php if ($ep_managed) { ?>
 											<?php if ($ep_svc_status === "active") { ?>

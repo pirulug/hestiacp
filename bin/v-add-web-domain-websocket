@@ -1,8 +1,8 @@
 #!/bin/bash
 # info: add WebSocket proxy (and optional managed systemd service) for a web domain
-# options: USER DOMAIN WS_PATH TARGET_PORT [TARGET_HOST] [TARGET_PATH] [READ_TIMEOUT] [MANAGED_SERVICE] [WORK_DIR] [START_CMD_B64]
+# options: USER DOMAIN WS_PATH TARGET_PORT [TARGET_HOST] [TARGET_PATH] [READ_TIMEOUT] [MANAGED_SERVICE] [WORK_DIR] [START_CMD_B64] [ALLOWED_IPS] [MAX_CONNS] [AUTH_TOKEN] [ALLOWED_ORIGINS]
 #
-# example: v-add-web-domain-websocket admin example.com /ws 8080 127.0.0.1 "" 86400 no "" ""
+# example: v-add-web-domain-websocket admin example.com /ws 8080 127.0.0.1 "" 86400 no "" "" "1.2.3.4" 20 "secret123" "https://example.com"
 #
 # Configures an Nginx WebSocket reverse proxy for a domain and optionally creates
 # a managed systemd service running under the domain owner account.
@@ -21,6 +21,10 @@ read_timeout="${7:-86400}"
 managed_service="${8:-no}"
 work_dir="${9:-}"
 start_cmd_b64="${10:-}"
+allowed_ips="${11:-}"
+max_conns="${12:-0}"
+auth_token="${13:-}"
+allowed_origins="${14:-}"
 
 # Includes
 # shellcheck source=/etc/hestiacp/hestia.conf
@@ -74,6 +78,57 @@ fi
 
 if [ "$managed_service" != "yes" ] && [ "$managed_service" != "no" ]; then
 	check_result "$E_INVALID" "Invalid managed_service flag: $managed_service"
+fi
+
+# Validate allowed IPs (comma-separated IPv4/IPv6/CIDR)
+if [ -n "$allowed_ips" ]; then
+	allowed_ips=$(echo "$allowed_ips" | tr -d '[:space:]')
+	IFS=',' read -ra ip_entries <<< "$allowed_ips"
+	clean_ips=()
+	for entry in "${ip_entries[@]}"; do
+		[ -z "$entry" ] && continue
+		if ! echo "$entry" | grep -Eq '^[0-9a-fA-F:.]+(/[0-9]{1,3})?$'; then
+			check_result "$E_INVALID" "Invalid IP/CIDR entry in allowed_ips: $entry"
+		fi
+		clean_ips+=("$entry")
+	done
+	allowed_ips=$(IFS=','; echo "${clean_ips[*]}")
+fi
+
+# Validate max simultaneous connections per IP (0 = unlimited, 1-10000)
+if [ -z "$max_conns" ]; then
+	max_conns="0"
+fi
+if ! echo "$max_conns" | grep -Eq '^[0-9]+$' || [ "$max_conns" -gt 10000 ]; then
+	check_result "$E_INVALID" "Invalid max_conns value: $max_conns (must be 0-10000)"
+fi
+
+# Validate optional auth token (alphanumeric, -, _)
+if [ "$auth_token" = "auto" ]; then
+	auth_token=$(generate_password '32' | tr -dc 'a-zA-Z0-9')
+	if [ "${#auth_token}" -lt 24 ]; then
+		auth_token=$(openssl rand -hex 24 2> /dev/null || date +%s%N | sha256sum | cut -c1-32)
+	fi
+elif [ -n "$auth_token" ]; then
+	if ! echo "$auth_token" | grep -Eq '^[a-zA-Z0-9._-]{8,128}$'; then
+		check_result "$E_INVALID" "Invalid auth_token format (expected 8-128 chars: a-zA-Z0-9._-)"
+	fi
+fi
+
+# Validate optional allowed origins / domains (comma-separated)
+if [ -n "$allowed_origins" ]; then
+	allowed_origins=$(echo "$allowed_origins" | tr -d '[:space:]')
+	IFS=',' read -ra origin_entries <<< "$allowed_origins"
+	clean_origins=()
+	for entry in "${origin_entries[@]}"; do
+		[ -z "$entry" ] && continue
+		entry="${entry%/}"
+		if ! echo "$entry" | grep -Eq '^(https?://)?[a-zA-Z0-9.-]+(:[0-9]{1,5})?$'; then
+			check_result "$E_INVALID" "Invalid origin/domain entry in allowed_origins: $entry"
+		fi
+		clean_origins+=("$entry")
+	done
+	allowed_origins=$(IFS=','; echo "${clean_origins[*]}")
 fi
 
 ws_conf="$USER_DATA/websocket.conf"
@@ -130,7 +185,7 @@ if [ ! -f "$ws_conf" ]; then
 	chmod 660 "$ws_conf"
 fi
 
-record_line="ID='$ws_id' DOMAIN='$domain' WS_PATH='$ws_path' TARGET_HOST='$target_host' TARGET_PORT='$target_port' TARGET_PATH='$target_path' READ_TIMEOUT='$read_timeout' MANAGED_SERVICE='$managed_service' SERVICE_NAME='$service_name' WORK_DIR='$work_dir' START_CMD_B64='$start_cmd_b64' SUSPENDED='no' TIME='$rec_time' DATE='$rec_date'"
+record_line="ID='$ws_id' DOMAIN='$domain' WS_PATH='$ws_path' TARGET_HOST='$target_host' TARGET_PORT='$target_port' TARGET_PATH='$target_path' READ_TIMEOUT='$read_timeout' MANAGED_SERVICE='$managed_service' SERVICE_NAME='$service_name' WORK_DIR='$work_dir' START_CMD_B64='$start_cmd_b64' ALLOWED_IPS='$allowed_ips' MAX_CONNS='$max_conns' AUTH_TOKEN='$auth_token' ALLOWED_ORIGINS='$allowed_origins' SUSPENDED='no' TIME='$rec_time' DATE='$rec_date'"
 echo "$record_line" >> "$ws_conf"
 
 # Rebuild and validate Nginx WebSocket config

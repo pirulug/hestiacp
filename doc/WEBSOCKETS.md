@@ -40,7 +40,25 @@ En la columna **Nuevo WebSocket**:
    - **Comando de inicio**: comando exacto que arranca tu servidor (por ejemplo `node server.js`).
 4. Pulsa **Crear WebSocket**. PirulugCP genera la configuracion de Nginx, valida la sintaxis con `nginx -t` (revirtiendo automaticamente si hubiera algun error) y recarga Nginx.
 
-### 3. Monitorear, controlar y probar
+### 3. Opciones de seguridad integradas en el panel
+
+Cada endpoint WebSocket puede protegerse directamente desde `/edit/websocket/?domain=tudominio.com`:
+
+- **Token de acceso (tipo API)**:
+  - Activa **Proteger con Token de acceso (tipo API)** y genera o define un token secreto (8 a 128 caracteres).
+  - Nginx bloquea con `403 Forbidden` cualquier conexion que no incluya el token valido por alguna de estas tres vias:
+    - Query string (ideal para navegadores): `wss://tudominio.com/ws?token=<TOKEN>`
+    - Cabecera HTTP: `X-WS-Token: <TOKEN>`
+    - Cabecera estandar API: `Authorization: Bearer <TOKEN>`
+  - Puedes copiar o rotar el token en cualquier momento con el boton **Rotar token**.
+- **Dominios permitidos (`Origin`)**:
+  - Lista de dominios u origenes permitidos separados por coma (ejemplo: `https://tudominio.com, app.tudominio.com`). Nginx rechaza con `403 Forbidden` conexiones cuya cabecera `Origin` no coincida, protegiendo contra accesos desde webs externas.
+- **IPs permitidas**:
+  - Lista de IPs o rangos CIDR separados por coma (ejemplo: `1.2.3.4, 192.168.1.0/24`). Cualquier otra IP recibe `403 Forbidden`.
+- **Limite de conexiones simultaneas por IP**:
+  - Define cuantas conexiones WebSocket abiertas puede mantener una misma IP al mismo tiempo (`0` = sin limite). Al superarlo, Nginx responde `429 Too Many Requests`.
+
+### 4. Monitorear, controlar y probar
 
 En la columna **Endpoints configurados** veras cada WebSocket con:
 

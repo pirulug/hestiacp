@@ -3,10 +3,11 @@
 # options: USER DOMAIN WS_ID ACTION
 #
 # example: v-manage-web-domain-websocket admin example.com ws_1735612800 restart
+# example: v-manage-web-domain-websocket admin example.com ws_1735612800 rotate_token
 # example: v-manage-web-domain-websocket admin example.com all rebuild
 #
-# Starts, stops, or restarts a managed WebSocket systemd service, or rebuilds
-# the Nginx WebSocket proxy configuration for a web domain.
+# Starts, stops, or restarts a managed WebSocket systemd service, rotates API token,
+# or rebuilds the Nginx WebSocket proxy configuration for a web domain.
 
 #----------------------------------------------------------#
 #                Variables & Functions                     #
@@ -32,11 +33,13 @@ rebuild_nginx_ws_conf() {
 	local http_conf="$conf_dir/nginx.conf_websocket"
 	local ssl_conf="$conf_dir/nginx.ssl.conf_websocket"
 	local ws_conf="$USER_DATA/websocket.conf"
-	local tmp_conf backup_http backup_ssl has_entries
+	local limit_zone_conf="/etc/nginx/conf.d/hestia_ws_limit.conf"
+	local tmp_conf backup_http backup_ssl has_entries needs_limit_zone
 
 	mkdir -p "$conf_dir"
 	tmp_conf=$(mktemp)
 	has_entries="no"
+	needs_limit_zone="no"
 
 	if [ -f "$ws_conf" ]; then
 		while IFS= read -r line; do
@@ -48,6 +51,10 @@ rebuild_nginx_ws_conf() {
 			TARGET_PORT=""
 			TARGET_PATH=""
 			READ_TIMEOUT=""
+			ALLOWED_IPS=""
+			MAX_CONNS=""
+			AUTH_TOKEN=""
+			ALLOWED_ORIGINS=""
 			SUSPENDED=""
 			parse_object_kv_list "$line"
 			[ "$DOMAIN" != "$domain" ] && continue
@@ -60,25 +67,63 @@ rebuild_nginx_ws_conf() {
 			local timeout="${READ_TIMEOUT:-86400}"
 			local upstream="http://${host}:${TARGET_PORT}${TARGET_PATH}"
 
-			cat >> "$tmp_conf" <<EOF
-# WebSocket ID: ${ID}
-location ${WS_PATH} {
-	proxy_pass ${upstream};
-	proxy_http_version 1.1;
-	proxy_pass_header Upgrade;
-	proxy_set_header Upgrade \$http_upgrade;
-	proxy_set_header Connection "upgrade";
-	proxy_set_header Host \$host;
-	proxy_set_header X-Real-IP \$remote_addr;
-	proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-	proxy_set_header X-Forwarded-Proto \$scheme;
-	proxy_read_timeout ${timeout}s;
-	proxy_send_timeout ${timeout}s;
-	proxy_buffering off;
-}
-
-EOF
+			{
+				echo "# WebSocket ID: ${ID}"
+				echo "location ${WS_PATH} {"
+				if [ -n "$ALLOWED_IPS" ]; then
+					IFS=',' read -ra ip_list <<< "$ALLOWED_IPS"
+					for ip_item in "${ip_list[@]}"; do
+						[ -n "$ip_item" ] && echo "	allow ${ip_item};"
+					done
+					echo "	deny all;"
+				fi
+				if [ -n "$MAX_CONNS" ] && [ "$MAX_CONNS" -gt 0 ] 2> /dev/null; then
+					needs_limit_zone="yes"
+					echo "	limit_conn hestia_ws_conn ${MAX_CONNS};"
+					echo "	limit_conn_status 429;"
+				fi
+				if [ -n "$AUTH_TOKEN" ]; then
+					echo "	set \$ws_auth_ok 0;"
+					echo "	if (\$arg_token = \"${AUTH_TOKEN}\") { set \$ws_auth_ok 1; }"
+					echo "	if (\$http_x_ws_token = \"${AUTH_TOKEN}\") { set \$ws_auth_ok 1; }"
+					echo "	if (\$http_authorization = \"Bearer ${AUTH_TOKEN}\") { set \$ws_auth_ok 1; }"
+					echo "	if (\$ws_auth_ok = 0) { return 403; }"
+				fi
+				if [ -n "$ALLOWED_ORIGINS" ]; then
+					echo "	set \$ws_origin_ok 0;"
+					IFS=',' read -ra orig_list <<< "$ALLOWED_ORIGINS"
+					for orig_item in "${orig_list[@]}"; do
+						[ -z "$orig_item" ] && continue
+						if [[ "$orig_item" =~ ^https?:// ]]; then
+							echo "	if (\$http_origin = \"${orig_item}\") { set \$ws_origin_ok 1; }"
+						else
+							echo "	if (\$http_origin = \"https://${orig_item}\") { set \$ws_origin_ok 1; }"
+							echo "	if (\$http_origin = \"http://${orig_item}\") { set \$ws_origin_ok 1; }"
+						fi
+					done
+					echo "	if (\$ws_origin_ok = 0) { return 403; }"
+				fi
+				echo "	proxy_pass ${upstream};"
+				echo "	proxy_http_version 1.1;"
+				echo "	proxy_pass_header Upgrade;"
+				echo "	proxy_set_header Upgrade \$http_upgrade;"
+				echo "	proxy_set_header Connection \"upgrade\";"
+				echo "	proxy_set_header Host \$host;"
+				echo "	proxy_set_header X-Real-IP \$remote_addr;"
+				echo "	proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;"
+				echo "	proxy_set_header X-Forwarded-Proto \$scheme;"
+				echo "	proxy_read_timeout ${timeout}s;"
+				echo "	proxy_send_timeout ${timeout}s;"
+				echo "	proxy_buffering off;"
+				echo "}"
+				echo ""
+			} >> "$tmp_conf"
 		done < "$ws_conf"
+	fi
+
+	if [ "$needs_limit_zone" = "yes" ] && [ -d "/etc/nginx/conf.d" ] && [ ! -f "$limit_zone_conf" ]; then
+		echo 'limit_conn_zone $binary_remote_addr zone=hestia_ws_conn:10m;' > "$limit_zone_conf"
+		chmod 644 "$limit_zone_conf"
 	fi
 
 	backup_http=$(mktemp)
@@ -128,7 +173,7 @@ is_object_valid 'web' 'DOMAIN' "$domain"
 check_hestia_demo_mode
 
 case "$action" in
-	start|stop|restart|rebuild) ;;
+	start|stop|restart|rebuild|rotate_token) ;;
 	*) check_result "$E_INVALID" "Invalid WebSocket action: $action" ;;
 esac
 
@@ -150,6 +195,25 @@ ws_line=$(grep -m 1 "ID='$ws_id' DOMAIN='$domain'" "$ws_conf")
 MANAGED_SERVICE=""
 SERVICE_NAME=""
 parse_object_kv_list "$ws_line"
+
+if [ "$action" = "rotate_token" ]; then
+	new_token=$(openssl rand -hex 24 2> /dev/null || generate_password '32' | tr -dc 'a-zA-Z0-9')
+	if echo "$ws_line" | grep -q "AUTH_TOKEN='"; then
+		updated_line=$(echo "$ws_line" | sed -E "s/AUTH_TOKEN='[^']*'/AUTH_TOKEN='${new_token}'/")
+	else
+		updated_line="${ws_line} AUTH_TOKEN='${new_token}'"
+	fi
+	tmp_ws_conf=$(mktemp)
+	grep -v "^ID='$ws_id' DOMAIN='$domain' " "$ws_conf" > "$tmp_ws_conf" || true
+	echo "$updated_line" >> "$tmp_ws_conf"
+	mv -f "$tmp_ws_conf" "$ws_conf"
+	chmod 660 "$ws_conf"
+	rebuild_nginx_ws_conf
+	"$BIN/v-log-action" "$user" "Info" "Web" "Rotated WebSocket API token (Domain: $domain, ID: $ws_id)."
+	log_event "$OK" "$ARGUMENTS"
+	echo "$new_token"
+	exit 0
+fi
 
 if [ "$MANAGED_SERVICE" != "yes" ] || [ -z "$SERVICE_NAME" ]; then
 	check_result "$E_INVALID" "WebSocket $ws_id does not have a managed systemd service"

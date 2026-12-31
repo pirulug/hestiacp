@@ -15,6 +15,10 @@ export default function handleWebSocketManager() {
 	const cmdInput = root.querySelector(".js-ws-cmd-input");
 	const managedToggle = root.querySelector(".js-ws-managed-toggle");
 	const managedFields = root.querySelector(".js-ws-managed-fields");
+	const tokenToggle = root.querySelector(".js-ws-token-toggle");
+	const tokenFields = root.querySelector(".js-ws-token-fields");
+	const tokenInput = root.querySelector(".js-ws-token-input");
+	const generateTokenBtn = root.querySelector(".js-ws-generate-token");
 	const presetButtons = root.querySelectorAll(".js-ws-preset");
 	const copyButtons = root.querySelectorAll(".js-ws-copy");
 	const loadTesterButtons = root.querySelectorAll(".js-ws-load-tester");
@@ -65,6 +69,22 @@ export default function handleWebSocketManager() {
 		};
 		managedToggle.addEventListener("change", syncManaged);
 		syncManaged();
+	}
+
+	if (tokenToggle && tokenFields) {
+		const syncToken = () => {
+			tokenFields.hidden = !tokenToggle.checked;
+		};
+		tokenToggle.addEventListener("change", syncToken);
+		syncToken();
+	}
+
+	if (generateTokenBtn && tokenInput) {
+		generateTokenBtn.addEventListener("click", () => {
+			const bytes = new Uint8Array(24);
+			window.crypto.getRandomValues(bytes);
+			tokenInput.value = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+		});
 	}
 
 	presetButtons.forEach((btn) => {
