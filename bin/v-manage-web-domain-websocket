@@ -105,6 +105,7 @@ rebuild_nginx_ws_conf() {
 				fi
 				echo "	proxy_pass ${upstream};"
 				echo "	proxy_http_version 1.1;"
+				echo "	proxy_hide_header X-Powered-By;"
 				echo "	proxy_pass_header Upgrade;"
 				echo "	proxy_set_header Upgrade \$http_upgrade;"
 				echo "	proxy_set_header Connection \"upgrade\";"
@@ -173,7 +174,7 @@ is_object_valid 'web' 'DOMAIN' "$domain"
 check_hestia_demo_mode
 
 case "$action" in
-	start|stop|restart|rebuild|rotate_token) ;;
+	start|stop|restart|rebuild|rotate_token|logs) ;;
 	*) check_result "$E_INVALID" "Invalid WebSocket action: $action" ;;
 esac
 
@@ -195,6 +196,16 @@ ws_line=$(grep -m 1 "ID='$ws_id' DOMAIN='$domain'" "$ws_conf")
 MANAGED_SERVICE=""
 SERVICE_NAME=""
 parse_object_kv_list "$ws_line"
+
+if [ "$action" = "logs" ]; then
+	log_file="$HOMEDIR/$user/web/$domain/log/ws_${ws_id}.log"
+	if [ -f "$log_file" ] && [ -s "$log_file" ]; then
+		tail -n 150 "$log_file" 2> /dev/null
+	elif [ -n "$SERVICE_NAME" ] && command -v journalctl > /dev/null 2>&1; then
+		journalctl -u "$SERVICE_NAME" -n 80 --no-pager 2> /dev/null || true
+	fi
+	exit 0
+fi
 
 if [ "$action" = "rotate_token" ]; then
 	new_token=$(openssl rand -hex 24 2> /dev/null || generate_password '32' | tr -dc 'a-zA-Z0-9')

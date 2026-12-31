@@ -252,24 +252,8 @@ class WebSocketController extends BaseController
 			return $this->json(["status" => "error", "message" => "Parametros invalidos."], 400);
 		}
 
-		$logBase = "/home/" . $owner . "/web/" . $domain . "/log";
-		$logPath = $logBase . "/ws_" . $wsId . ".log";
-		$content = "";
-
-		$realBase = realpath($logBase);
-		$realFile = realpath($logPath);
-		if ($realBase !== false && $realFile !== false && str_starts_with($realFile, $realBase . DIRECTORY_SEPARATOR) && is_readable($realFile)) {
-			$size = filesize($realFile);
-			if ($size !== false && $size > 0) {
-				$fp = fopen($realFile, "rb");
-				if ($fp !== false) {
-					$readBytes = min($size, 32768);
-					fseek($fp, -$readBytes, SEEK_END);
-					$content = (string) fread($fp, $readBytes);
-					fclose($fp);
-				}
-			}
-		}
+		$res = $this->cmd->run("v-manage-web-domain-websocket", [$owner, $domain, $wsId, "logs"]);
+		$content = trim($res["raw"]);
 
 		return $this->json([
 			"status" => "ok",

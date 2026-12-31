@@ -47,7 +47,7 @@ cd /root/hestiacp/src
 rm -rf /root/hestiacp /root/hestiacp-src
 systemctl restart hestia
 
---- Cargar los nuevos cambios 
+/--- Cargar los nuevos cambios 
 
 # 1. Limpiar y clonar versión actualizada
 rm -rf /root/hestiacp /root/hestiacp-src

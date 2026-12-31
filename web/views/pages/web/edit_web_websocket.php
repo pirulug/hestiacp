@@ -395,11 +395,20 @@ $ws_endpoints = is_array($v_endpoints ?? null) ? $v_endpoints : [];
 						<span class="sub-badge sub-badge-sm is-unlimited js-ws-tester-state"><?= tohtml("Desconectado") ?></span>
 					</div>
 
+					<?php
+					$first_tester_url = $ws_scheme . "://" . $v_domain . "/ws";
+					if (!empty($ws_endpoints[0]["WS_PATH"])) {
+						$first_tester_url = $ws_scheme . "://" . $v_domain . $ws_endpoints[0]["WS_PATH"];
+						if (!empty($ws_endpoints[0]["AUTH_TOKEN"])) {
+							$first_tester_url .= "?token=" . urlencode((string) $ws_endpoints[0]["AUTH_TOKEN"]);
+						}
+					}
+					?>
 					<div class="ws-tester-row u-mb10">
 						<input
 							type="text"
 							class="form-control js-ws-tester-url"
-							value="<?= tohtml(!empty($ws_endpoints[0]["WS_PATH"]) ? $ws_scheme . "://" . $v_domain . $ws_endpoints[0]["WS_PATH"] : $ws_scheme . "://" . $v_domain . "/ws") ?>"
+							value="<?= tohtml($first_tester_url) ?>"
 							placeholder="<?= tohtml($ws_scheme . "://" . $v_domain . "/ws") ?>"
 						>
 						<button type="button" class="button button-secondary ws-btn-sm js-ws-tester-connect">
