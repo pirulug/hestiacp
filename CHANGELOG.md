@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v2027-01-1] - PirulugCP Release
+
+- Add native WebSocket (`ws://` / `wss://`) management per web domain (`/edit/websocket/?domain=...`, `WebSocketController`, `edit_web_websocket.php`, `webSocketManager.js`) with Nginx reverse proxy rules (`v-add-web-domain-websocket`, `v-change-web-domain-websocket`, `v-manage-web-domain-websocket`, `v-list-web-domain-websockets`, `v-delete-web-domain-websocket`), `proxy_hide_header X-Powered-By` override for `Upgrade` handshakes, optional managed `systemd` background services with live logs, browser WebSocket tester, and endpoint editing modal
+- Add WebSocket endpoint security controls in the panel: API access token (`?token=`, `X-WS-Token`, `Authorization: Bearer`) with one-click rotation, allowed domains (`Origin`), allowed IPs/CIDR, and per-IP simultaneous connection limits (`limit_conn`), plus full usage documentation in `doc/WEBSOCKETS.md`
+- Add Git commit selection in `/edit/git/` deploy modal (`v-list-web-domain-git-commits`, `v-update-web-domain-git` optional `[COMMIT]` argument, `GitController::fetchCommits`) and fix `git clone` / `fetch` under `user_exec` by enforcing `HOME="$HOMEDIR/$user"` and `GIT_TERMINAL_PROMPT=0` with real Git stderr reporting
+- Remove Alpine.js (`alpinejs`, `@alpinejs/collapse`) and migrate notifications, `BulkEdit`, form dirty state, globals, and reactive UI directives to pure Vanilla JS (`vanillaState.js`), and implement Vanilla JS PJAX navigation (`pjax.js`) with top progress bar and `pjax:before-swap` / `pjax:after-swap` lifecycle cleanup
+- Replace third-party JS/CSS/PHP dependencies with Vanilla implementations: `nanoid` (`crypto.getRandomValues`), `check-password-strength`, `normalize.css` (reset in `base.css`), `hestiacp/phpquoteshellarg` (`web/inc/quoteshellarg.php`), `divinity76/cloudflare-ip-validator` (`is_cloudflare_ip` with `inet_pton` in `web/inc/helpers.php`), and remove unused `symfony/console`
+- Fix UI styling issues across light and dark themes: checkbox overlap over labels in `.form-check`, dark theme `.password-meter` background, `.form-select` arrow contrast, `.form-control.highlighted` dark palette, Bootstrap Icons eye toggle on password fields, and `<dialog>` centering
+
 ## [v2026-12-7] - PirulugCP Release
 
 - Add web domain ownership transfer UI for administrators (`POST /change/web/owner`, `WebController::changeOwner`, `_change_owner_modal.php`, `webDomainOwner.js`) from both `/list/web/` and `/edit/web/`, and enhance `bin/v-change-domain-owner` to validate target `WEB_DOMAINS` quota and migrate Git integration config (`git.conf`) and deploy SSH keys

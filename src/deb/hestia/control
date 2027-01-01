@@ -1,7 +1,7 @@
 Source: hestia
 Package: hestia
 Priority: optional
-Version: 2026-12-7
+Version: 2027-01-1
 Section: admin
 Maintainer: PirulugCP <info@piruhost.xyz>
 Homepage: https://github.com/pirulug/hestiacp
