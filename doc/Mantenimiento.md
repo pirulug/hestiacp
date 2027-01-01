@@ -214,5 +214,8 @@ ARCH=$(dpkg --print-architecture)
 curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/nodejs.gpg
 echo "deb [arch=${ARCH} signed-by=/usr/share/keyrings/nodejs.gpg] https://deb.nodesource.com/node_26.x nodistro main" > /etc/apt/sources.list.d/nodejs.list
 apt update && apt install -y nodejs
+rm -f /usr/bin/pnpm /usr/bin/pnpx
+npm install -g pnpm
+hash -r
 node -v && npm -v && pnpm -v
 ```
