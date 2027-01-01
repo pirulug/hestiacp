@@ -1,4 +1,5 @@
 import { parseAndSortIpLists } from './helpers';
+import { getGlobals } from './vanillaState';
 
 // Populates the "Data Source" select with various IP lists on the New IP List page
 export default function handleIpListDataSource() {
@@ -13,8 +14,8 @@ export default function handleIpListDataSource() {
 	const blacklistIpLists = parseAndSortIpLists(dataSourceSelect.dataset.blacklistIplists);
 
 	// Add IP lists to the "Data Source" select
-	addIPListsToSelect(dataSourceSelect, Alpine.store('globals').BLACKLIST, blacklistIpLists);
-	addIPListsToSelect(dataSourceSelect, Alpine.store('globals').IPVERSE, countryIpLists);
+	addIPListsToSelect(dataSourceSelect, getGlobals().BLACKLIST || 'LISTA NEGRA', blacklistIpLists);
+	addIPListsToSelect(dataSourceSelect, getGlobals().IPVERSE || 'IPVERSE', countryIpLists);
 }
 
 function addIPListsToSelect(dataSourceSelect, label, ipLists) {

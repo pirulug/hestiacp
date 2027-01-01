@@ -4434,6 +4434,32 @@ html[data-theme="light"] .theme-toggle-btn .theme-icon-moon {
 	overflow-y: auto;
 }
 
+/* PJAX top progress bar
+   ========================================================================== */
+
+.pjax-progress-bar {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 0;
+	height: 3px;
+	background: linear-gradient(90deg, #3b82f6, #06b6d4);
+	z-index: 99999;
+	opacity: 0;
+	pointer-events: none;
+	transition: width 0.25s ease, opacity 0.2s ease;
+
+	&.is-loading {
+		width: 78%;
+		opacity: 1;
+	}
+
+	&.is-done {
+		width: 100%;
+		opacity: 0;
+	}
+}
+
 .ws-log-output {
 	min-height: 240px;
 	max-height: 55vh;

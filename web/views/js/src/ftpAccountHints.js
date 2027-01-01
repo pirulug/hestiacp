@@ -1,4 +1,5 @@
 import { debounce } from './helpers';
+import { getGlobals } from './vanillaState';
 
 // Attach event listeners to FTP account "Username" and "Path" fields to update their hints
 export default function handleFtpAccountHints() {
@@ -32,7 +33,7 @@ function updateFtpUsernameHint(usernameInput, username) {
 		usernameInput.value = sanitizedUsername;
 	}
 
-	hintElement.textContent = Alpine.store('globals').USER_PREFIX + sanitizedUsername;
+	hintElement.textContent = (getGlobals().USER_PREFIX || '') + sanitizedUsername;
 }
 
 function updateFtpPathHint(pathInput, path) {

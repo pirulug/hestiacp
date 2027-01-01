@@ -1,3 +1,5 @@
+import { getGlobals } from './vanillaState';
+
 export default function handleUnlimitedInput() {
 	// Add listeners to "unlimited" input toggles
 	document.querySelectorAll('.js-unlimited-toggle').forEach((toggleButton) => {
@@ -27,13 +29,13 @@ export function enableUnlimitedInputs() {
 
 function isUnlimitedValue(value) {
 	const trimmedValue = value.trim();
-	return trimmedValue === 'unlimited' || trimmedValue === Alpine.store('globals').UNLIMITED;
+	return trimmedValue === 'unlimited' || trimmedValue === (getGlobals().UNLIMITED || 'Ilimitado');
 }
 
 function enableInput(input, toggleButton) {
 	toggleButton.classList.add('active');
 	input.dataset.prevValue = input.value;
-	input.value = Alpine.store('globals').UNLIMITED;
+	input.value = getGlobals().UNLIMITED || 'Ilimitado';
 	input.disabled = true;
 }
 

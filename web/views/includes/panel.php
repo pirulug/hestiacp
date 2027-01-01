@@ -79,87 +79,33 @@
     $impersonatingAdmin = $_SESSION["userContext"] === "admin" && ($_SESSION["look"] !== "" && $user == $_SESSION["ROOT_USER"]) && $_SESSION["POLICY_SYSTEM_PROTECTED_ADMIN"] === "yes";
     // Do not show notifications panel when impersonating 'admin' user
     if (!$impersonatingAdmin) { ?>
-					<div x-data="notifications" class="top-bar-notifications">
+					<div class="top-bar-notifications js-notifications" data-has-unread="<?= $panel[$user]["NOTIFICATIONS"] == "yes" ? "true" : "false" ?>">
 						<button
-							x-on:click="toggle()"
-							x-bind:class="open && 'active'"
-							class="top-bar-menu-link"
+							class="top-bar-menu-link js-notifications-toggle"
 							type="button"
 							title="<?= "Notificaciones" ?>"
 						>
-							<i
-								x-bind:class="{
-									'animate__animated animate__swing icon-orange': (!initialized && <?= $panel[$user]["NOTIFICATIONS"] == "yes" ? "true" : "false" ?>) || notifications.length != 0,
-									'bi bi-bell': true
-								}"
-							></i>
+							<i class="bi bi-bell js-notifications-icon"></i>
 							<span class="u-hidden"><?= "Notificaciones" ?></span>
 						</button>
-						<div
-							x-cloak
-							x-show="open"
-							x-on:click.outside="open = false"
-							class="top-bar-notifications-panel"
-						>
-							<template x-if="!initialized">
-								<div class="top-bar-notifications-empty">
-									<i class="bi bi-arrow-repeat bi-spin icon-dim"></i>
-									<p><?= "Cargando..." ?></p>
-								</div>
-							</template>
-							<template x-if="initialized && notifications.length == 0">
-								<div class="top-bar-notifications-empty">
-									<i class="bi bi-bell-slash icon-dim"></i>
-									<p><?= "Sin notificaciones" ?></p>
-								</div>
-							</template>
-							<template x-if="initialized && notifications.length > 0">
-								<ul>
-									<template x-for="notification in notifications" :key="notification.ID">
-										<li
-											x-bind:id="`notification-${notification.ID}`"
-											x-bind:class="notification.ACK && 'unseen'"
-											class="top-bar-notification-item"
-											x-data="{ open: true }"
-											x-show="open"
-											x-collapse
-										>
-											<div class="top-bar-notification-inner">
-												<div class="top-bar-notification-header">
-													<p x-text="notification.TOPIC" class="top-bar-notification-title"></p>
-													<button
-														x-on:click="open = false; setTimeout(() => remove(notification.ID), 300);"
-														type="button"
-														class="top-bar-notification-delete"
-														title="<?= "Borrar notificación" ?>"
-													>
-														<i class="bi bi-x-lg"></i>
-														<span class="u-hidden-visually"><?= "Borrar notificación" ?></span>
-													</button>
-												</div>
-												<div class="top-bar-notification-content" x-html="notification.NOTICE"></div>
-												<p class="top-bar-notification-timestamp">
-													<time
-														:datetime="`${notification.TIMESTAMP_ISO}`"
-														x-bind:title="`${notification.TIMESTAMP_TITLE}`"
-														x-text="`${notification.TIMESTAMP_TEXT}`"
-													></time>
-												</p>
-											</div>
-										</li>
-									</template>
-								</ul>
-							</template>
-							<template x-if="initialized && notifications.length > 2">
-								<button
-									x-on:click="removeAll()"
-									type="button"
-									class="top-bar-notifications-delete-all"
-								>
-									<i class="bi bi-check-lg"></i>
-									<?= "Borrar todas las notificaciones" ?>
-								</button>
-							</template>
+						<div class="top-bar-notifications-panel js-notifications-panel" hidden>
+							<div class="top-bar-notifications-empty js-notifications-loading">
+								<i class="bi bi-arrow-repeat bi-spin icon-dim"></i>
+								<p><?= "Cargando..." ?></p>
+							</div>
+							<div class="top-bar-notifications-empty js-notifications-empty" hidden>
+								<i class="bi bi-bell-slash icon-dim"></i>
+								<p><?= "Sin notificaciones" ?></p>
+							</div>
+							<ul class="js-notifications-list" hidden></ul>
+							<button
+								type="button"
+								class="top-bar-notifications-delete-all js-notifications-delete-all"
+								hidden
+							>
+								<i class="bi bi-check-lg"></i>
+								<?= "Borrar todas las notificaciones" ?>
+							</button>
 						</div>
 					</div>
 				<?php }

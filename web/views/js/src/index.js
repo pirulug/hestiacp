@@ -1,5 +1,4 @@
 import handleAddIpLists from './addIpLists';
-import alpineInit from './alpineInit';
 import handleAutoTrimInputs from './autoTrimInputs';
 import handleBackToTop from './backToTop';
 import handleClipboardCopy from './clipboardCopy';
@@ -22,6 +21,7 @@ import handleListSorting from './listSorting';
 import handleListUnitSelect from './listUnitSelect';
 import handleNameServerInput from './nameServerInput';
 import handlePasswordInput from './passwordInput';
+import initPjax from './pjax';
 import initRrdCharts from './rrdCharts';
 import handleStickyToolbar from './stickyToolbar';
 import handleSyncEmailValues from './syncEmailValues';
@@ -29,28 +29,64 @@ import handleTabPanels from './tabPanels';
 import handleToggleAdvanced from './toggleAdvanced';
 import handleUnlimitedInput from './unlimitedInput';
 import handleUserSubscription from './userSubscription';
+import {
+	initBulkEdit,
+	initFormDirtyTracking,
+	initNotifications,
+	initReactiveComponents,
+} from './vanillaState';
 import handleWebDomainOwner from './webDomainOwner';
 import handleWebSocketManager from './webSocketManager';
 import initWebTerminal from './webTerminal';
 
-initListeners();
-focusFirstInput();
+let pageAbortController = null;
 
-function initListeners() {
+function initGlobalListeners() {
+	handleBackToTop();
+	initNotifications();
+
+	// Initialize header/footer reactive components once (outside <main>)
+	const header = document.querySelector('header.app-header');
+	if (header) {
+		initReactiveComponents(header);
+	}
+	document.querySelectorAll('.updates-banner, .debug-panel').forEach((el) => {
+		initReactiveComponents(el);
+	});
+
+	initPjax((mainContainer) => {
+		initPageListeners(mainContainer);
+	});
+}
+
+function initPageListeners(scope = document) {
+	if (pageAbortController) {
+		pageAbortController.abort();
+	}
+	pageAbortController = new AbortController();
+	const { signal } = pageAbortController;
+
+	initReactiveComponents(scope, signal);
+	initBulkEdit(scope, signal);
+	initFormDirtyTracking(scope, signal);
+
 	handleAddIpLists();
 	handleAutoTrimInputs();
-	handleBackToTop();
 	handleConfirmAction();
 	handleCopyCreds();
 	handleClipboardCopy();
 	handleCronCommandHelper();
 	handleCronGenerator();
+	handleDatabaseHints();
 	handleDiscardAllMail();
 	handleDnsRecordHint();
 	handleDocRootHint();
 	handleEditWebListeners();
+	handleErrorMessage();
 	handleFormSubmit();
+	handleFtpAccountHints();
 	handleFtpAccounts();
+	handleIpListDataSource();
 	handleListSorting();
 	handleListUnitSelect();
 	handleNameServerInput();
@@ -59,18 +95,14 @@ function initListeners() {
 	handleSyncEmailValues();
 	handleTabPanels();
 	handleToggleAdvanced();
+	handleUnlimitedInput();
 	handleUserSubscription();
 	handleWebDomainOwner();
 	handleWebSocketManager();
 	initRrdCharts();
 	initWebTerminal();
+	focusFirstInput();
 }
 
-document.addEventListener('alpine:init', () => {
-	alpineInit();
-	handleDatabaseHints();
-	handleErrorMessage();
-	handleFtpAccountHints();
-	handleIpListDataSource();
-	handleUnlimitedInput();
-});
+initGlobalListeners();
+initPageListeners(document.querySelector('main.app-content') || document);

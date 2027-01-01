@@ -7,6 +7,7 @@ import {
 	moveFocusRight,
 	moveFocusUp,
 } from './navigation';
+import { formState, getGlobals } from './vanillaState';
 
 /**
  * Shortcuts
@@ -16,7 +17,7 @@ import {
  * @typedef {{ type?: 'keydown' | 'keyup', propagate?: boolean, disabledInInput?: boolean, target?: EventTarget }} ShortcutOptions
  */
 export default function handleShortcuts() {
-	Alpine.store('shortcuts', {
+	const shortcutsStore = {
 		/**
 		 * @type RegisteredShortcut[]
 		 */
@@ -110,9 +111,10 @@ export default function handleShortcuts() {
 
 			return this;
 		},
-	});
+	};
+	window.HestiaShortcuts = shortcutsStore;
 
-	Alpine.store('shortcuts')
+	shortcutsStore
 		.register(
 			{ key: 'A' },
 			(_evt) => {
@@ -144,9 +146,9 @@ export default function handleShortcuts() {
 				return;
 			}
 
-			if (Alpine.store('form').dirty && redirect) {
+			if (formState.dirty && redirect) {
 				createConfirmationDialog({
-					message: Alpine.store('globals').CONFIRM_LEAVE_PAGE,
+					message: getGlobals().CONFIRM_LEAVE_PAGE,
 					targetUrl: redirect,
 				});
 			} else if (redirect) {
@@ -171,9 +173,9 @@ export default function handleShortcuts() {
 					return;
 				}
 
-				if (Alpine.store('form').dirty) {
+				if (formState.dirty) {
 					createConfirmationDialog({
-						message: Alpine.store('globals').CONFIRM_LEAVE_PAGE,
+						message: getGlobals().CONFIRM_LEAVE_PAGE,
 						targetUrl: target.href,
 					});
 				} else {
@@ -190,9 +192,9 @@ export default function handleShortcuts() {
 					return;
 				}
 
-				if (Alpine.store('form').dirty) {
+				if (formState.dirty) {
 					createConfirmationDialog({
-						message: Alpine.store('globals').CONFIRM_LEAVE_PAGE,
+						message: getGlobals().CONFIRM_LEAVE_PAGE,
 						targetUrl: target.href,
 					});
 				} else {
@@ -209,9 +211,9 @@ export default function handleShortcuts() {
 					return;
 				}
 
-				if (Alpine.store('form').dirty) {
+				if (formState.dirty) {
 					createConfirmationDialog({
-						message: Alpine.store('globals').CONFIRM_LEAVE_PAGE,
+						message: getGlobals().CONFIRM_LEAVE_PAGE,
 						targetUrl: target.href,
 					});
 				} else {
@@ -228,9 +230,9 @@ export default function handleShortcuts() {
 					return;
 				}
 
-				if (Alpine.store('form').dirty) {
+				if (formState.dirty) {
 					createConfirmationDialog({
-						message: Alpine.store('globals').CONFIRM_LEAVE_PAGE,
+						message: getGlobals().CONFIRM_LEAVE_PAGE,
 						targetUrl: target.href,
 					});
 				} else {
@@ -247,9 +249,9 @@ export default function handleShortcuts() {
 					return;
 				}
 
-				if (Alpine.store('form').dirty) {
+				if (formState.dirty) {
 					createConfirmationDialog({
-						message: Alpine.store('globals').CONFIRM_LEAVE_PAGE,
+						message: getGlobals().CONFIRM_LEAVE_PAGE,
 						targetUrl: target.href,
 					});
 				} else {
@@ -266,9 +268,9 @@ export default function handleShortcuts() {
 					return;
 				}
 
-				if (Alpine.store('form').dirty) {
+				if (formState.dirty) {
 					createConfirmationDialog({
-						message: Alpine.store('globals').CONFIRM_LEAVE_PAGE,
+						message: getGlobals().CONFIRM_LEAVE_PAGE,
 						targetUrl: target.href,
 					});
 				} else {
@@ -285,9 +287,9 @@ export default function handleShortcuts() {
 					return;
 				}
 
-				if (Alpine.store('form').dirty) {
+				if (formState.dirty) {
 					createConfirmationDialog({
-						message: Alpine.store('globals').CONFIRM_LEAVE_PAGE,
+						message: getGlobals().CONFIRM_LEAVE_PAGE,
 						targetUrl: target.href,
 					});
 				} else {
@@ -430,13 +432,13 @@ export default function handleShortcuts() {
 		.register(
 			{ code: 'Enter' },
 			() => {
-				if (Alpine.store('form').dirty) {
+				if (formState.dirty) {
 					if (document.querySelector('dialog[open]')) {
 						const dialog = document.querySelector('dialog[open]');
 						dialog.querySelector('button[type="submit"]').click();
 					} else {
 						createConfirmationDialog({
-							message: Alpine.store('globals').CONFIRM_LEAVE_PAGE,
+							message: getGlobals().CONFIRM_LEAVE_PAGE,
 							targetUrl: document.querySelector('.main-menu-item.focus a').href,
 						});
 					}

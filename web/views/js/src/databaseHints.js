@@ -1,4 +1,5 @@
 import { debounce } from './helpers';
+import { getGlobals } from './vanillaState';
 
 // Attach listener to database "Name" and "Username" fields to update their hints
 export default function handleDatabaseHints() {
@@ -16,9 +17,10 @@ export default function handleDatabaseHints() {
 
 // Remove prefix from "Database" input if it exists during initial load (for editing)
 function removeUserPrefix(input) {
-	const prefixIndex = input.value.indexOf(Alpine.store('globals').USER_PREFIX);
-	if (prefixIndex === 0) {
-		input.value = input.value.slice(Alpine.store('globals').USER_PREFIX.length);
+	const prefix = getGlobals().USER_PREFIX || '';
+	const prefixIndex = input.value.indexOf(prefix);
+	if (prefix && prefixIndex === 0) {
+		input.value = input.value.slice(prefix.length);
 	}
 }
 
@@ -40,5 +42,5 @@ function updateHint(input) {
 		hintElement.textContent = '';
 	}
 
-	hintElement.textContent = Alpine.store('globals').USER_PREFIX + input.value;
+	hintElement.textContent = (getGlobals().USER_PREFIX || '') + input.value;
 }

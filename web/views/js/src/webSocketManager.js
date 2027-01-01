@@ -44,6 +44,19 @@ export default function handleWebSocketManager() {
 	let activeSocket = null;
 	let activeLogId = "";
 
+	document.addEventListener(
+		"pjax:before-swap",
+		() => {
+			if (activeSocket) {
+				try {
+					activeSocket.close(1000, "Navegacion PJAX");
+				} catch (_) {}
+				activeSocket = null;
+			}
+		},
+		{ once: true },
+	);
+
 	function updatePathPreview() {
 		if (!pathInput || !pathPreview) {
 			return;

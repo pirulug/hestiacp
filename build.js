@@ -8,8 +8,6 @@ import * as lightningcss from 'lightningcss';
 // Packages to build but exclude from bundle
 const externalPackages = [
 	'chart.js/auto',
-	'alpinejs/dist/cdn.min.js',
-	'@alpinejs/collapse/dist/cdn.min.js',
 	'@xterm/xterm',
 	'@xterm/addon-webgl',
 ];
@@ -59,11 +57,7 @@ async function buildExternalJS() {
 function getOutputPath(pkg) {
 	let pkgName;
 
-	if (pkg.startsWith('alpinejs')) {
-		pkgName = 'alpinejs';
-	} else if (pkg.startsWith('@alpinejs/collapse')) {
-		pkgName = 'alpinejs-collapse';
-	} else if (pkg === '@xterm/xterm') {
+	if (pkg === '@xterm/xterm') {
 		pkgName = 'xterm';
 	} else if (pkg.startsWith('@xterm/')) {
 		pkgName = pkg.replace('@xterm/', 'xterm-');
