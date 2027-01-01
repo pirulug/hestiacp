@@ -1,4 +1,19 @@
-import { customAlphabet } from 'nanoid';
+// Cryptographically secure random string generator (Vanilla JS replacement for nanoid)
+function randomStringFromAlphabet(alphabet, length) {
+	const mask = (2 << (Math.log(alphabet.length - 1) / Math.LN2)) - 1;
+	const bytes = new Uint8Array(Math.ceil((length * 1.6 * mask) / alphabet.length) + 8);
+	let out = '';
+	while (out.length < length) {
+		window.crypto.getRandomValues(bytes);
+		for (let i = 0; i < bytes.length && out.length < length; i++) {
+			const idx = bytes[i] & mask;
+			if (idx < alphabet.length) {
+				out += alphabet[idx];
+			}
+		}
+	}
+	return out;
+}
 
 // Generates a random password that always passes password requirements
 export function randomPassword(length = 16) {
@@ -7,11 +22,10 @@ export function randomPassword(length = 16) {
 	const numbers = '0123456789';
 	const symbols = '!@#$%^&*()_+-=[]{}|;:/?';
 	const allCharacters = uppercase + lowercase + numbers + symbols;
-	const generate = customAlphabet(allCharacters, length);
 
 	let password;
 	do {
-		password = generate();
+		password = randomStringFromAlphabet(allCharacters, length);
 		// Must contain at least one uppercase letter, one lowercase letter, and one number
 	} while (!(/[a-z]/.test(password) && /[A-Z]/.test(password) && /\d/.test(password)));
 

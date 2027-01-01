@@ -1,5 +1,4 @@
 @import url("node:@xterm/xterm/css/xterm.css");
-@import url("node:normalize.css/normalize.css");
 @import url("node:bootstrap-icons/font/bootstrap-icons.css");
 @import url("../dependencies/animate");
 @import url("../media_queries");

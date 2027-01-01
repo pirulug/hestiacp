@@ -1,4 +1,3 @@
-import { passwordStrength } from 'check-password-strength';
 import { debounce, randomPassword } from './helpers';
 
 const initializedElements = new WeakSet();
@@ -89,8 +88,28 @@ function updatePasswordToggleState(toggleButton, isVisible) {
 
 	const icon = toggleButton.querySelector('i');
 	if (icon) {
-		icon.className = isVisible ? 'fas fa-eye-slash' : 'fas fa-eye';
+		icon.className = isVisible ? 'bi bi-eye-slash' : 'bi bi-eye';
 	}
+}
+
+// Evaluates password strength on a 1..4 scale (Vanilla JS replacement for check-password-strength)
+function evaluatePasswordStrength(password) {
+	const hasLower = /[a-z]/.test(password);
+	const hasUpper = /[A-Z]/.test(password);
+	const hasDigit = /\d/.test(password);
+	const hasSymbol = /[^a-zA-Z0-9]/.test(password);
+	const diversity = [hasLower, hasUpper, hasDigit, hasSymbol].filter(Boolean).length;
+
+	if (password.length >= 10 && diversity >= 4) {
+		return 4;
+	}
+	if (password.length >= 8 && diversity >= 3) {
+		return 3;
+	}
+	if (password.length >= 6 && diversity >= 2) {
+		return 2;
+	}
+	return 1;
 }
 
 function recalculatePasswordStrength(input) {
@@ -103,6 +122,6 @@ function recalculatePasswordStrength(input) {
 			return;
 		}
 
-		meter.value = passwordStrength(password).id + 1;
+		meter.value = evaluatePasswordStrength(password);
 	}
 }

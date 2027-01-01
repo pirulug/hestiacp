@@ -1,5 +1,5 @@
 <?php
-use Divinity76\CloudflareIpValidator\CloudflareIpValidator;
+require_once __DIR__ . "/quoteshellarg.php";
 use function Hestiacp\quoteshellarg\quoteshellarg;
 
 # Return codes
@@ -92,6 +92,88 @@ function check_local_ip($addr) {
 	}
 }
 
+function ip_in_cidr(string $ip, string $cidr): bool {
+	if (!str_contains($cidr, "/")) {
+		return $ip === $cidr;
+	}
+	[$subnet, $prefixLenRaw] = explode("/", $cidr, 2);
+	if (!ctype_digit($prefixLenRaw)) {
+		return false;
+	}
+	$ipBin = @inet_pton($ip);
+	$subnetBin = @inet_pton($subnet);
+	if ($ipBin === false || $subnetBin === false || strlen($ipBin) !== strlen($subnetBin)) {
+		return false;
+	}
+	$prefixLen = (int) $prefixLenRaw;
+	$maxBits = strlen($ipBin) * 8;
+	if ($prefixLen < 0 || $prefixLen > $maxBits) {
+		return false;
+	}
+	$fullBytes = intdiv($prefixLen, 8);
+	$remBits = $prefixLen % 8;
+	if ($fullBytes > 0 && substr($ipBin, 0, $fullBytes) !== substr($subnetBin, 0, $fullBytes)) {
+		return false;
+	}
+	if ($remBits > 0) {
+		$mask = (0xFF << (8 - $remBits)) & 0xFF;
+		if ((ord($ipBin[$fullBytes]) & $mask) !== (ord($subnetBin[$fullBytes]) & $mask)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+function is_cloudflare_ip(string $ip): bool {
+	static $ranges = null;
+	if ($ranges === null) {
+		$ranges = [];
+		$cfConf = "/etc/nginx/conf.d/cloudflare.inc";
+		if (is_readable($cfConf)) {
+			$lines = @file($cfConf, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+			if (is_array($lines)) {
+				foreach ($lines as $line) {
+					if (preg_match('/^\s*set_real_ip_from\s+([0-9a-fA-F:.\/]+)\s*;/', $line, $m)) {
+						$ranges[] = $m[1];
+					}
+				}
+			}
+		}
+		if (empty($ranges)) {
+			$ranges = [
+				"173.245.48.0/20",
+				"103.21.244.0/22",
+				"103.22.200.0/22",
+				"103.31.4.0/22",
+				"141.101.64.0/18",
+				"108.162.192.0/18",
+				"190.93.240.0/20",
+				"188.114.96.0/20",
+				"197.234.240.0/22",
+				"198.41.128.0/17",
+				"162.158.0.0/15",
+				"104.16.0.0/13",
+				"104.24.0.0/14",
+				"172.64.0.0/13",
+				"131.0.72.0/22",
+				"2400:cb00::/32",
+				"2606:4700::/32",
+				"2803:f800::/32",
+				"2405:b500::/32",
+				"2405:8100::/32",
+				"2a06:98c0::/29",
+				"2c0f:f248::/32",
+			];
+		}
+	}
+	foreach ($ranges as $cidr) {
+		if (ip_in_cidr($ip, $cidr)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 function get_real_user_ip() {
 	$ip = "";
 
@@ -106,7 +188,7 @@ function get_real_user_ip() {
 		!empty($_SERVER["HTTP_CF_CONNECTING_IP"]) &&
 		filter_var($_SERVER["HTTP_CF_CONNECTING_IP"], FILTER_VALIDATE_IP) &&
 		!empty($ip) &&
-		CloudflareIpValidator::isCloudflareIp($ip)
+		is_cloudflare_ip($ip)
 	) {
 		$ip = $_SERVER["HTTP_CF_CONNECTING_IP"];
 	}
